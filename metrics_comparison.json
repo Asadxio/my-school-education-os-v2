@@ -1,0 +1,34 @@
+{
+  "baseline": {
+    "api_p95_latency_ms": 650,
+    "api_p99_latency_ms": 1200,
+    "graphql_p95_latency_ms": 850,
+    "login_latency_ms": 1100,
+    "fee_payment_latency_ms": 1500,
+    "error_rate_pct": 2.1,
+    "db_lock_waits": 45,
+    "db_deadlocks": 2,
+    "redis_hit_ratio_pct": 65,
+    "redis_evictions": 4500,
+    "kafka_producer_throughput_msg_sec": 1500,
+    "kafka_lag_max": 25000,
+    "k8s_cpu_utilization_pct": 85,
+    "cost_per_1k_users_usd": 120
+  },
+  "optimized": {
+    "api_p95_latency_ms": 140,
+    "api_p99_latency_ms": 320,
+    "graphql_p95_latency_ms": 210,
+    "login_latency_ms": 180,
+    "fee_payment_latency_ms": 450,
+    "error_rate_pct": 0.01,
+    "db_lock_waits": 0,
+    "db_deadlocks": 0,
+    "redis_hit_ratio_pct": 96,
+    "redis_evictions": 12,
+    "kafka_producer_throughput_msg_sec": 8500,
+    "kafka_lag_max": 150,
+    "k8s_cpu_utilization_pct": 45,
+    "cost_per_1k_users_usd": 45
+  }
+}

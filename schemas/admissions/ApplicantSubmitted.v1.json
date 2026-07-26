@@ -1,0 +1,15 @@
+{
+  "$id": "https://silly-volta.edu/schemas/admissions/ApplicantSubmitted.v1.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ApplicantSubmitted",
+  "type": "object",
+  "properties": {
+    "applicant_id": {
+      "type": "string"
+    },
+    "program": {
+      "type": "string"
+    }
+  },
+  "required": ["applicant_id", "program"]
+}

@@ -1,0 +1,52 @@
+{{- if .Values.observability.loki.enabled }}
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: loki
+  namespace: {{ .Values.observability.namespace | default "monitoring" }}
+  labels:
+    app: loki
+spec:
+  serviceName: "loki"
+  replicas: {{ .Values.observability.loki.replicas }}
+  selector:
+    matchLabels:
+      app: loki
+  template:
+    metadata:
+      labels:
+        app: loki
+    spec:
+      containers:
+        - name: loki
+          image: {{ .Values.observability.loki.image }}
+          ports:
+            - containerPort: {{ .Values.observability.loki.port }}
+          volumeMounts:
+            - name: storage
+              mountPath: /loki
+  volumeClaimTemplates:
+    - metadata:
+        name: storage
+      spec:
+        accessModes: [ "ReadWriteOnce" ]
+        resources:
+          requests:
+            storage: {{ .Values.observability.loki.storage }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: loki
+  namespace: {{ .Values.observability.namespace | default "monitoring" }}
+  labels:
+    app: loki
+spec:
+  type: {{ .Values.observability.loki.serviceType }}
+  ports:
+    - port: {{ .Values.observability.loki.port }}
+      targetPort: {{ .Values.observability.loki.port }}
+      protocol: TCP
+  selector:
+    app: loki
+{{- end }}

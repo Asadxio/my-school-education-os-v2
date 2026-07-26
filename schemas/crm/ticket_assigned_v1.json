@@ -1,0 +1,16 @@
+{
+  "title": "TicketAssigned",
+  "type": "object",
+  "properties": {
+    "ticket_id": {
+      "type": "string"
+    },
+    "assigned_agent_id": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "ticket_id",
+    "assigned_agent_id"
+  ]
+}

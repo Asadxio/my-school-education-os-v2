@@ -1,0 +1,113 @@
+observability:
+  createNamespace: true
+  namespace: monitoring
+  prometheus:
+    enabled: true
+    replicas: 1
+    image: prom/prometheus:v2.45.0
+    storage: 10Gi
+    serviceType: ClusterIP
+    port: 9090
+  grafana:
+    enabled: true
+    replicas: 1
+    image: grafana/grafana:10.0.1
+    storage: 5Gi
+    serviceType: ClusterIP
+    port: 3000
+    adminPassword: "admin"
+  loki:
+    enabled: true
+    replicas: 1
+    image: grafana/loki:2.8.2
+    storage: 10Gi
+    serviceType: ClusterIP
+    port: 3100
+  jaeger:
+    enabled: true
+    replicas: 1
+    image: jaegertracing/all-in-one:1.47
+    serviceType: ClusterIP
+    port: 16686
+  pushgateway:
+    enabled: true
+    replicas: 1
+    image: prom/pushgateway:v1.6.0
+    serviceType: ClusterIP
+    port: 9091
+
+postgresql:
+  enabled: true
+  namespace: database
+  instances: 3
+  storage:
+    size: 10Gi
+    storageClass: standard
+  resources:
+    requests:
+      memory: "1Gi"
+      cpu: "500m"
+    limits:
+      memory: "2Gi"
+      cpu: "1000m"
+
+kafka:
+  enabled: true
+  replicas: 3
+  image: "bitnami/kafka:3.5.1"
+  storage:
+    size: 20Gi
+    storageClass: standard
+  resources:
+    requests:
+      memory: "1Gi"
+      cpu: "500m"
+    limits:
+      memory: "2Gi"
+      cpu: "1000m"
+
+redis:
+  enabled: true
+  replicas: 1
+  image: "redis:7.2"
+  storage:
+    size: 5Gi
+    storageClass: standard
+  resources:
+    requests:
+      memory: "512Mi"
+      cpu: "250m"
+    limits:
+      memory: "1Gi"
+      cpu: "500m"
+
+minio:
+  enabled: true
+  replicas: 4
+  image: "minio/minio:RELEASE.2023-11-20T22-40-07Z"
+  consolePort: 9001
+  apiPort: 9000
+  storage:
+    size: 50Gi
+    storageClass: standard
+  resources:
+    requests:
+      memory: "1Gi"
+      cpu: "500m"
+    limits:
+      memory: "2Gi"
+      cpu: "1000m"
+  rootUser: admin
+  rootPassword: changeme
+
+certManager:
+  enabled: true
+  issuerEmail: "admin@example.com"
+  issuerServer: "https://acme-v02.api.letsencrypt.org/directory"
+  privateKeySecretRef: "letsencrypt-prod"
+
+externalSecrets:
+  enabled: true
+  provider:
+    aws:
+      region: "us-east-1"

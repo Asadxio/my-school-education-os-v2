@@ -1,0 +1,726 @@
+{
+  "realm" : "my-school-os",
+  "users" : [ {
+    "id" : "642ac7b6-5ab8-41fe-8728-94028541258d",
+    "createdTimestamp" : 1784308452000,
+    "username" : "admissions_admin_1022",
+    "enabled" : true,
+    "totp" : false,
+    "emailVerified" : false,
+    "credentials" : [ {
+      "id" : "d68e3c79-dedd-416d-a9b4-c23f130a6289",
+      "type" : "password",
+      "createdDate" : 1784308452051,
+      "secretData" : "{\"value\":\"diXpAeptaFDjs0bw35onRNOtT50PTGeuN171lgDjl2o=\",\"salt\":\"ReFTGCx48wq8sArgcWBaJA==\",\"additionalParameters\":{}}",
+      "credentialData" : "{\"hashIterations\":27500,\"algorithm\":\"pbkdf2-sha256\",\"additionalParameters\":{}}"
+    } ],
+    "disableableCredentialTypes" : [ ],
+    "requiredActions" : [ ],
+    "realmRoles" : [ "admissions_officer", "default-roles-my-school-os" ],
+    "notBefore" : 0,
+    "groups" : [ ]
+  }, {
+    "id" : "5c3b7dea-40ac-404d-a14a-2c8a2aba19f9",
+    "createdTimestamp" : 1784308506774,
+    "username" : "admissions_admin_2372",
+    "enabled" : true,
+    "totp" : false,
+    "emailVerified" : false,
+    "credentials" : [ {
+      "id" : "cf542009-9338-4a2c-981c-c4da085be1d3",
+      "type" : "password",
+      "createdDate" : 1784308506821,
+      "secretData" : "{\"value\":\"9Tv0OWsrq8JRekVKpLSRoB2sHnngS/hIafILZR0dqxY=\",\"salt\":\"DYyugjEdja46k1TAZf+iqg==\",\"additionalParameters\":{}}",
+      "credentialData" : "{\"hashIterations\":27500,\"algorithm\":\"pbkdf2-sha256\",\"additionalParameters\":{}}"
+    } ],
+    "disableableCredentialTypes" : [ ],
+    "requiredActions" : [ ],
+    "realmRoles" : [ "admissions_officer", "default-roles-my-school-os" ],
+    "notBefore" : 0,
+    "groups" : [ ]
+  }, {
+    "id" : "7a53130e-15d0-4363-9d9e-f01de9d18837",
+    "createdTimestamp" : 1784308321966,
+    "username" : "admissions_admin_5560",
+    "enabled" : true,
+    "totp" : false,
+    "emailVerified" : false,
+    "credentials" : [ {
+      "id" : "42fcc78d-3294-4e43-a612-2e4f900193d2",
+      "type" : "password",
+      "createdDate" : 1784308322064,
+      "secretData" : "{\"value\":\"s/R5n3q8g24w9JBEXbEq7JAuk9CauwxGC5jmvnQMi34=\",\"salt\":\"jP5bO5gF/TLo7YOMWpV8Zg==\",\"additionalParameters\":{}}",
+      "credentialData" : "{\"hashIterations\":27500,\"algorithm\":\"pbkdf2-sha256\",\"additionalParameters\":{}}"
+    } ],
+    "disableableCredentialTypes" : [ ],
+    "requiredActions" : [ ],
+    "realmRoles" : [ "admissions_officer", "default-roles-my-school-os" ],
+    "notBefore" : 0,
+    "groups" : [ ]
+  }, {
+    "id" : "ee2109b5-af0e-4d1b-99db-19554f8bd233",
+    "createdTimestamp" : 1784308720227,
+    "username" : "admissions_admin_8748",
+    "enabled" : true,
+    "totp" : false,
+    "emailVerified" : false,
+    "credentials" : [ {
+      "id" : "905ea4fc-60ac-4d02-8e5f-bb0485c91554",
+      "type" : "password",
+      "createdDate" : 1784308720296,
+      "secretData" : "{\"value\":\"0BifEsBpLUEchlmrGhvN0rj91qeHIXyIoNHcZBHdR4k=\",\"salt\":\"I4Q7Ruelly8gTY1R44CRQw==\",\"additionalParameters\":{}}",
+      "credentialData" : "{\"hashIterations\":27500,\"algorithm\":\"pbkdf2-sha256\",\"additionalParameters\":{}}"
+    } ],
+    "disableableCredentialTypes" : [ ],
+    "requiredActions" : [ ],
+    "realmRoles" : [ "admissions_officer", "default-roles-my-school-os" ],
+    "notBefore" : 0,
+    "groups" : [ ]
+  }, {
+    "id" : "61101766-b106-4bc8-aed2-51c537c3131b",
+    "createdTimestamp" : 1784308383994,
+    "username" : "admissions_admin_9329",
+    "enabled" : true,
+    "totp" : false,
+    "emailVerified" : false,
+    "credentials" : [ {
+      "id" : "13f1dea0-706e-42f4-9ff4-33861f93b3bd",
+      "type" : "password",
+      "createdDate" : 1784308384044,
+      "secretData" : "{\"value\":\"2vmz5VmlzsHUjegJZm+EIeP98a2H5wEm5uNGYUU0yUE=\",\"salt\":\"yFhqg85gjaPeLJV2nvN/sw==\",\"additionalParameters\":{}}",
+      "credentialData" : "{\"hashIterations\":27500,\"algorithm\":\"pbkdf2-sha256\",\"additionalParameters\":{}}"
+    } ],
+    "disableableCredentialTypes" : [ ],
+    "requiredActions" : [ ],
+    "realmRoles" : [ "admissions_officer", "default-roles-my-school-os" ],
+    "notBefore" : 0,
+    "groups" : [ ]
+  }, {
+    "id" : "a9fed94d-7910-442d-a931-4b573452c860",
+    "createdTimestamp" : 1784308586675,
+    "username" : "admissions_admin_9420",
+    "enabled" : true,
+    "totp" : false,
+    "emailVerified" : false,
+    "credentials" : [ {
+      "id" : "5c6bc2e7-dfc3-4550-b02f-17bf37c55f89",
+      "type" : "password",
+      "createdDate" : 1784308586746,
+      "secretData" : "{\"value\":\"6lMpLbx3Pvw/BaUtZq9sIb1A8RD14/0U6rLJGd4r5U8=\",\"salt\":\"wJ/6YeAf/Qf57xfiFF766Q==\",\"additionalParameters\":{}}",
+      "credentialData" : "{\"hashIterations\":27500,\"algorithm\":\"pbkdf2-sha256\",\"additionalParameters\":{}}"
+    } ],
+    "disableableCredentialTypes" : [ ],
+    "requiredActions" : [ ],
+    "realmRoles" : [ "admissions_officer", "default-roles-my-school-os" ],
+    "notBefore" : 0,
+    "groups" : [ ]
+  }, {
+    "id" : "b01d85b7-129a-4b9b-9254-e4e9cd85d56f",
+    "createdTimestamp" : 1784311962749,
+    "username" : "attendance_student_6417",
+    "enabled" : true,
+    "totp" : false,
+    "emailVerified" : false,
+    "credentials" : [ {
+      "id" : "774b5c4a-1591-4873-ab65-08727a552354",
+      "type" : "password",
+      "createdDate" : 1784311962812,
+      "secretData" : "{\"value\":\"tHQB3Y0JgDLsy/es80FrkmRPy5vInwjSIdWuecRotQ4=\",\"salt\":\"D44p0pMEr4ZoIDCMQ5Dc6g==\",\"additionalParameters\":{}}",
+      "credentialData" : "{\"hashIterations\":27500,\"algorithm\":\"pbkdf2-sha256\",\"additionalParameters\":{}}"
+    } ],
+    "disableableCredentialTypes" : [ ],
+    "requiredActions" : [ ],
+    "realmRoles" : [ "default-roles-my-school-os", "student" ],
+    "notBefore" : 0,
+    "groups" : [ ]
+  }, {
+    "id" : "7d963fdf-868c-4f95-a8e9-71d9374ff620",
+    "createdTimestamp" : 1784311362419,
+    "username" : "attendance_teacher_1802",
+    "enabled" : true,
+    "totp" : false,
+    "emailVerified" : false,
+    "credentials" : [ {
+      "id" : "b046ad5d-6244-46d3-a5ac-79e8da05908b",
+      "type" : "password",
+      "createdDate" : 1784311362577,
+      "secretData" : "{\"value\":\"Ml5h6TuDfSuVpvT9WtIyi5epMYMusHxu+7wv+Jn30kA=\",\"salt\":\"qvqwCsu3veG1UZ02mQSCzw==\",\"additionalParameters\":{}}",
+      "credentialData" : "{\"hashIterations\":27500,\"algorithm\":\"pbkdf2-sha256\",\"additionalParameters\":{}}"
+    } ],
+    "disableableCredentialTypes" : [ ],
+    "requiredActions" : [ ],
+    "realmRoles" : [ "teacher", "default-roles-my-school-os" ],
+    "notBefore" : 0,
+    "groups" : [ ]
+  }, {
+    "id" : "dd00e5a1-5da1-4c1a-9f85-b2eeec703d71",
+    "createdTimestamp" : 1784311394168,
+    "username" : "attendance_teacher_4284",
+    "enabled" : true,
+    "totp" : false,
+    "emailVerified" : false,
+    "credentials" : [ {
+      "id" : "ad7b346b-6e7c-41a4-97a1-90df27f9ff0f",
+      "type" : "password",
+      "createdDate" : 1784311394244,
+      "secretData" : "{\"value\":\"3iOXIHM67sX++x+ka2sLAiYh2Yj8LhZAlzi6ZxwdAJQ=\",\"salt\":\"uo7hEv3IArb+ob+e6PvzJg==\",\"additionalParameters\":{}}",
+      "credentialData" : "{\"hashIterations\":27500,\"algorithm\":\"pbkdf2-sha256\",\"additionalParameters\":{}}"
+    } ],
+    "disableableCredentialTypes" : [ ],
+    "requiredActions" : [ ],
+    "realmRoles" : [ "teacher", "default-roles-my-school-os" ],
+    "notBefore" : 0,
+    "groups" : [ ]
+  }, {
+    "id" : "3d190765-7434-4513-ad46-5d1a555c3647",
+    "createdTimestamp" : 1784311940922,
+    "username" : "attendance_teacher_4582",
+    "enabled" : true,
+    "totp" : false,
+    "emailVerified" : false,
+    "credentials" : [ {
+      "id" : "742aec58-de86-4849-967e-bd560e93cbd2",
+      "type" : "password",
+      "createdDate" : 1784311940980,
+      "secretData" : "{\"value\":\"z0GLAMR3BpjzuCr+W2IkfXmXQV4uksQd6hdhVMdlY10=\",\"salt\":\"K4fJzoE84GkNBzUhgirBvg==\",\"additionalParameters\":{}}",
+      "credentialData" : "{\"hashIterations\":27500,\"algorithm\":\"pbkdf2-sha256\",\"additionalParameters\":{}}"
+    } ],
+    "disableableCredentialTypes" : [ ],
+    "requiredActions" : [ ],
+    "realmRoles" : [ "teacher", "default-roles-my-school-os" ],
+    "notBefore" : 0,
+    "groups" : [ ]
+  }, {
+    "id" : "11ee32f7-c3c4-4994-8b65-e10fe4d9b8ca",
+    "createdTimestamp" : 1784311516471,
+    "username" : "attendance_teacher_5177",
+    "enabled" : true,
+    "totp" : false,
+    "emailVerified" : false,
+    "credentials" : [ {
+      "id" : "b6bd1b16-e30c-4300-8cd8-e3bcf3be0ee8",
+      "type" : "password",
+      "createdDate" : 1784311516544,
+      "secretData" : "{\"value\":\"zTZqQj1cBEB6W1cLfQg8L5CFMvjdv/XDbPvJ+iLk7AA=\",\"salt\":\"Z0OaA/bpTxDwjLT5pxiwjQ==\",\"additionalParameters\":{}}",
+      "credentialData" : "{\"hashIterations\":27500,\"algorithm\":\"pbkdf2-sha256\",\"additionalParameters\":{}}"
+    } ],
+    "disableableCredentialTypes" : [ ],
+    "requiredActions" : [ ],
+    "realmRoles" : [ "teacher", "default-roles-my-school-os" ],
+    "notBefore" : 0,
+    "groups" : [ ]
+  }, {
+    "id" : "70eb2226-65c2-44c9-adfc-9914297b5248",
+    "createdTimestamp" : 1784311479946,
+    "username" : "attendance_teacher_6164",
+    "enabled" : true,
+    "totp" : false,
+    "emailVerified" : false,
+    "credentials" : [ {
+      "id" : "722f544b-2f01-4869-a519-4d4836e1135a",
+      "type" : "password",
+      "createdDate" : 1784311480054,
+      "secretData" : "{\"value\":\"Y60ajV/rRhAyHHjiBnA4shNh8CGXRAlHD/J9/9nn/9g=\",\"salt\":\"Eu1Coi2HgUK2ORYfMA9tFQ==\",\"additionalParameters\":{}}",
+      "credentialData" : "{\"hashIterations\":27500,\"algorithm\":\"pbkdf2-sha256\",\"additionalParameters\":{}}"
+    } ],
+    "disableableCredentialTypes" : [ ],
+    "requiredActions" : [ ],
+    "realmRoles" : [ "teacher", "default-roles-my-school-os" ],
+    "notBefore" : 0,
+    "groups" : [ ]
+  }, {
+    "id" : "86d11230-0033-4359-a625-50eba27a5961",
+    "createdTimestamp" : 1784311962135,
+    "username" : "attendance_teacher_6417",
+    "enabled" : true,
+    "totp" : false,
+    "emailVerified" : false,
+    "credentials" : [ {
+      "id" : "ade420fb-d39d-4e8f-b4d9-0e71661bf262",
+      "type" : "password",
+      "createdDate" : 1784311962188,
+      "secretData" : "{\"value\":\"YGJGaaBlE6czF8bBVd1AfkCEyyvZqYBV7rakw9XATb4=\",\"salt\":\"Lbp6OdzCuNXb7qOwnw/NEw==\",\"additionalParameters\":{}}",
+      "credentialData" : "{\"hashIterations\":27500,\"algorithm\":\"pbkdf2-sha256\",\"additionalParameters\":{}}"
+    } ],
+    "disableableCredentialTypes" : [ ],
+    "requiredActions" : [ ],
+    "realmRoles" : [ "teacher", "default-roles-my-school-os" ],
+    "notBefore" : 0,
+    "groups" : [ ]
+  }, {
+    "id" : "8b707ad6-0b67-4e27-98e1-e8d9b64b9041",
+    "createdTimestamp" : 1784311895923,
+    "username" : "attendance_teacher_6917",
+    "enabled" : true,
+    "totp" : false,
+    "emailVerified" : false,
+    "credentials" : [ {
+      "id" : "28df0b6a-32f8-49a3-add9-75ec876aa90c",
+      "type" : "password",
+      "createdDate" : 1784311896255,
+      "secretData" : "{\"value\":\"y8EvrJP/N7Alt7k2rVOslKHLmfXsS6zLQBdOMzgqFv4=\",\"salt\":\"3YQIbftJ255lMCC6DDqmOA==\",\"additionalParameters\":{}}",
+      "credentialData" : "{\"hashIterations\":27500,\"algorithm\":\"pbkdf2-sha256\",\"additionalParameters\":{}}"
+    } ],
+    "disableableCredentialTypes" : [ ],
+    "requiredActions" : [ ],
+    "realmRoles" : [ "teacher", "default-roles-my-school-os" ],
+    "notBefore" : 0,
+    "groups" : [ ]
+  }, {
+    "id" : "db78f3d4-9cb2-4e47-ab5e-343f8a3df707",
+    "createdTimestamp" : 1784319683572,
+    "username" : "crm_agent_9702",
+    "enabled" : true,
+    "totp" : false,
+    "emailVerified" : false,
+    "credentials" : [ {
+      "id" : "21d16618-93a8-4331-86df-1a1c210d493c",
+      "type" : "password",
+      "createdDate" : 1784319683835,
+      "secretData" : "{\"value\":\"tY+HwpDeQCHcxfWxCd6DaXAa0greRGPsvHYMDDmPX54=\",\"salt\":\"/b6TwGlXtrEKp2+zxsELQA==\",\"additionalParameters\":{}}",
+      "credentialData" : "{\"hashIterations\":27500,\"algorithm\":\"pbkdf2-sha256\",\"additionalParameters\":{}}"
+    } ],
+    "disableableCredentialTypes" : [ ],
+    "requiredActions" : [ ],
+    "realmRoles" : [ "default-roles-my-school-os", "crm_agent" ],
+    "notBefore" : 0,
+    "groups" : [ ]
+  }, {
+    "id" : "9ab6397a-efff-4b45-82c4-a7b6afff6827",
+    "createdTimestamp" : 1784316429583,
+    "username" : "finance_officer_2497",
+    "enabled" : true,
+    "totp" : false,
+    "emailVerified" : false,
+    "credentials" : [ {
+      "id" : "dde62fef-e129-4939-bb24-bbd562ab7135",
+      "type" : "password",
+      "createdDate" : 1784316429880,
+      "secretData" : "{\"value\":\"I1UwuacWMfRS+wDIaIOWA7LYUHR/5CrPM40yHPkzCW8=\",\"salt\":\"818cUzFVT5NK0nk8B2GFAg==\",\"additionalParameters\":{}}",
+      "credentialData" : "{\"hashIterations\":27500,\"algorithm\":\"pbkdf2-sha256\",\"additionalParameters\":{}}"
+    } ],
+    "disableableCredentialTypes" : [ ],
+    "requiredActions" : [ ],
+    "realmRoles" : [ "default-roles-my-school-os", "finance_officer" ],
+    "notBefore" : 0,
+    "groups" : [ ]
+  }, {
+    "id" : "62f27b13-6e34-4030-b3e8-9f784a4e230f",
+    "createdTimestamp" : 1784316338495,
+    "username" : "finance_officer_9075",
+    "enabled" : true,
+    "totp" : false,
+    "emailVerified" : false,
+    "credentials" : [ {
+      "id" : "6d3c2080-10df-46c6-9e87-9095066ab4df",
+      "type" : "password",
+      "createdDate" : 1784316338748,
+      "secretData" : "{\"value\":\"drA6jnYM1wPzIKEGKbRw4rYBjCn03x0Mme+uTC2h1mM=\",\"salt\":\"qFtKn3rKO6ZUUawvk2xHkg==\",\"additionalParameters\":{}}",
+      "credentialData" : "{\"hashIterations\":27500,\"algorithm\":\"pbkdf2-sha256\",\"additionalParameters\":{}}"
+    } ],
+    "disableableCredentialTypes" : [ ],
+    "requiredActions" : [ ],
+    "realmRoles" : [ "default-roles-my-school-os", "finance_officer" ],
+    "notBefore" : 0,
+    "groups" : [ ]
+  }, {
+    "id" : "be89109f-cdc7-4f24-a049-1fc158b44c93",
+    "createdTimestamp" : 1784316433715,
+    "username" : "finance_student_2497",
+    "enabled" : true,
+    "totp" : false,
+    "emailVerified" : false,
+    "credentials" : [ {
+      "id" : "c5bce2e9-b77b-4e63-a70c-25ffefb77454",
+      "type" : "password",
+      "createdDate" : 1784316433804,
+      "secretData" : "{\"value\":\"Al8JkPM+FqpficYHAA6UFawUQgif7mO6x9yDr49IXE4=\",\"salt\":\"ONzQQsZhaqmA4gAHDXIg0A==\",\"additionalParameters\":{}}",
+      "credentialData" : "{\"hashIterations\":27500,\"algorithm\":\"pbkdf2-sha256\",\"additionalParameters\":{}}"
+    } ],
+    "disableableCredentialTypes" : [ ],
+    "requiredActions" : [ ],
+    "realmRoles" : [ "default-roles-my-school-os", "student" ],
+    "notBefore" : 0,
+    "groups" : [ ]
+  }, {
+    "id" : "4f8675bd-a0f5-45bf-9af9-f88fd899dcf6",
+    "createdTimestamp" : 1784316344659,
+    "username" : "finance_student_9075",
+    "enabled" : true,
+    "totp" : false,
+    "emailVerified" : false,
+    "credentials" : [ {
+      "id" : "3bb4a652-be5c-434f-9990-f9a3fbe83b92",
+      "type" : "password",
+      "createdDate" : 1784316344728,
+      "secretData" : "{\"value\":\"aTZUuaqF9VTGSGz6m074zmuxqka4v4Aes9GHsaA4gsc=\",\"salt\":\"3phEEupsdO97EMCijQYalg==\",\"additionalParameters\":{}}",
+      "credentialData" : "{\"hashIterations\":27500,\"algorithm\":\"pbkdf2-sha256\",\"additionalParameters\":{}}"
+    } ],
+    "disableableCredentialTypes" : [ ],
+    "requiredActions" : [ ],
+    "realmRoles" : [ "default-roles-my-school-os", "student" ],
+    "notBefore" : 0,
+    "groups" : [ ]
+  }, {
+    "id" : "c1f89564-553e-4bff-94c2-205710f013de",
+    "createdTimestamp" : 1784319223398,
+    "username" : "hr_mgr_2176",
+    "enabled" : true,
+    "totp" : false,
+    "emailVerified" : false,
+    "credentials" : [ {
+      "id" : "3f312608-2389-453b-9012-24037cf6e4f6",
+      "type" : "password",
+      "createdDate" : 1784319223483,
+      "secretData" : "{\"value\":\"y+1GDz/y27jWFLdjAktUpa6/2D+/8+B18jN6POQEatE=\",\"salt\":\"c6a+Bg8UpF3GAn64GU3r7Q==\",\"additionalParameters\":{}}",
+      "credentialData" : "{\"hashIterations\":27500,\"algorithm\":\"pbkdf2-sha256\",\"additionalParameters\":{}}"
+    } ],
+    "disableableCredentialTypes" : [ ],
+    "requiredActions" : [ ],
+    "realmRoles" : [ "default-roles-my-school-os", "hr_manager" ],
+    "notBefore" : 0,
+    "groups" : [ ]
+  }, {
+    "id" : "e02e1e65-d3d4-4674-bb03-3d5c57445cee",
+    "createdTimestamp" : 1784317260455,
+    "username" : "librarian_1328",
+    "enabled" : true,
+    "totp" : false,
+    "emailVerified" : false,
+    "credentials" : [ {
+      "id" : "4bbc3b8d-94d9-46e3-975f-870c961d1dec",
+      "type" : "password",
+      "createdDate" : 1784317260561,
+      "secretData" : "{\"value\":\"ywN1MlTR5ibL9KRMWsKjEm29+GTVI+Kq/REE4GbzBCQ=\",\"salt\":\"lnsRU8xCdTclO6WOVJ/X3g==\",\"additionalParameters\":{}}",
+      "credentialData" : "{\"hashIterations\":27500,\"algorithm\":\"pbkdf2-sha256\",\"additionalParameters\":{}}"
+    } ],
+    "disableableCredentialTypes" : [ ],
+    "requiredActions" : [ ],
+    "realmRoles" : [ "default-roles-my-school-os", "librarian" ],
+    "notBefore" : 0,
+    "groups" : [ ]
+  }, {
+    "id" : "0f866e31-01dd-4fb6-9b3c-61b9833bca75",
+    "createdTimestamp" : 1784317407822,
+    "username" : "librarian_3718",
+    "enabled" : true,
+    "totp" : false,
+    "emailVerified" : false,
+    "credentials" : [ {
+      "id" : "618cbcc0-11a4-425d-bc86-bc55b1846a03",
+      "type" : "password",
+      "createdDate" : 1784317407886,
+      "secretData" : "{\"value\":\"0woFpnJpdPKJPnP31y+AVXGE3JzrMcDJijN3UC+p8Kg=\",\"salt\":\"FgHjTEBb2NyFCVfw3NpNyg==\",\"additionalParameters\":{}}",
+      "credentialData" : "{\"hashIterations\":27500,\"algorithm\":\"pbkdf2-sha256\",\"additionalParameters\":{}}"
+    } ],
+    "disableableCredentialTypes" : [ ],
+    "requiredActions" : [ ],
+    "realmRoles" : [ "default-roles-my-school-os", "librarian" ],
+    "notBefore" : 0,
+    "groups" : [ ]
+  }, {
+    "id" : "9a29bcfb-84c0-40d8-9511-a82dd36720f2",
+    "createdTimestamp" : 1784317468502,
+    "username" : "librarian_6435",
+    "enabled" : true,
+    "totp" : false,
+    "emailVerified" : false,
+    "credentials" : [ {
+      "id" : "ca4902ce-2479-4c7c-8b06-6503f6ea83c4",
+      "type" : "password",
+      "createdDate" : 1784317468565,
+      "secretData" : "{\"value\":\"lwP7iL8IwUMdALytF4Q5MdTLq/FC0a2rTCU2sMcIrik=\",\"salt\":\"JpUhu9tRrk3k8mzgMwREbg==\",\"additionalParameters\":{}}",
+      "credentialData" : "{\"hashIterations\":27500,\"algorithm\":\"pbkdf2-sha256\",\"additionalParameters\":{}}"
+    } ],
+    "disableableCredentialTypes" : [ ],
+    "requiredActions" : [ ],
+    "realmRoles" : [ "default-roles-my-school-os", "librarian" ],
+    "notBefore" : 0,
+    "groups" : [ ]
+  }, {
+    "id" : "09b7f5f2-e4cb-4e8d-95d2-86e27fe7dd81",
+    "createdTimestamp" : 1784317349832,
+    "username" : "librarian_7985",
+    "enabled" : true,
+    "totp" : false,
+    "emailVerified" : false,
+    "credentials" : [ {
+      "id" : "53802b9e-edae-4dae-99fe-b20a5c20cb59",
+      "type" : "password",
+      "createdDate" : 1784317349880,
+      "secretData" : "{\"value\":\"EDCuq7yXDS/Tzp0KnBtGQeSRHNR9MNLMQIP9iPevjM0=\",\"salt\":\"DsrFSo/XfmKTdK1cUBsTfA==\",\"additionalParameters\":{}}",
+      "credentialData" : "{\"hashIterations\":27500,\"algorithm\":\"pbkdf2-sha256\",\"additionalParameters\":{}}"
+    } ],
+    "disableableCredentialTypes" : [ ],
+    "requiredActions" : [ ],
+    "realmRoles" : [ "default-roles-my-school-os", "librarian" ],
+    "notBefore" : 0,
+    "groups" : [ ]
+  }, {
+    "id" : "d6b8e496-3cdb-4bc8-9e2f-f8a32674f535",
+    "createdTimestamp" : 1784319223838,
+    "username" : "plain_2176",
+    "enabled" : true,
+    "totp" : false,
+    "emailVerified" : false,
+    "credentials" : [ {
+      "id" : "d983e7b1-15ca-4cc0-8d2d-1b3169578c6a",
+      "type" : "password",
+      "createdDate" : 1784319223916,
+      "secretData" : "{\"value\":\"Ck94awRnyg3lKcYTljrnqJ7eafWoEs3qS+khOrXffsU=\",\"salt\":\"W9jtkihEzbAiNnyGlJXlvw==\",\"additionalParameters\":{}}",
+      "credentialData" : "{\"hashIterations\":27500,\"algorithm\":\"pbkdf2-sha256\",\"additionalParameters\":{}}"
+    } ],
+    "disableableCredentialTypes" : [ ],
+    "requiredActions" : [ ],
+    "realmRoles" : [ "default-roles-my-school-os" ],
+    "notBefore" : 0,
+    "groups" : [ ]
+  }, {
+    "id" : "45d512b4-dfbc-4b56-aea3-f09340a3f526",
+    "createdTimestamp" : 1784319684801,
+    "username" : "plain_9702",
+    "enabled" : true,
+    "totp" : false,
+    "emailVerified" : false,
+    "credentials" : [ {
+      "id" : "b03dac62-99fc-4eb5-8cdb-7f05b6778002",
+      "type" : "password",
+      "createdDate" : 1784319684921,
+      "secretData" : "{\"value\":\"/Rg6Hxi2MpaGQimcS1OY3OMg7XuY7RrnvYneEckNnns=\",\"salt\":\"qOsW2yP3yyXNjzXIjQqQ1w==\",\"additionalParameters\":{}}",
+      "credentialData" : "{\"hashIterations\":27500,\"algorithm\":\"pbkdf2-sha256\",\"additionalParameters\":{}}"
+    } ],
+    "disableableCredentialTypes" : [ ],
+    "requiredActions" : [ ],
+    "realmRoles" : [ "default-roles-my-school-os" ],
+    "notBefore" : 0,
+    "groups" : [ ]
+  }, {
+    "id" : "30e1cea5-e61a-479a-8045-c7351fc4ae93",
+    "createdTimestamp" : 1784317260976,
+    "username" : "student_1328",
+    "enabled" : true,
+    "totp" : false,
+    "emailVerified" : false,
+    "credentials" : [ {
+      "id" : "82c13f49-eb41-472a-abf5-f9872c4f3de9",
+      "type" : "password",
+      "createdDate" : 1784317261066,
+      "secretData" : "{\"value\":\"En9TPjmAa89gI5EvkkHckbXraf3/7MJ9Gqgh1KiWTu0=\",\"salt\":\"xOASPVwivk0/vTsgE7aVlA==\",\"additionalParameters\":{}}",
+      "credentialData" : "{\"hashIterations\":27500,\"algorithm\":\"pbkdf2-sha256\",\"additionalParameters\":{}}"
+    } ],
+    "disableableCredentialTypes" : [ ],
+    "requiredActions" : [ ],
+    "realmRoles" : [ "default-roles-my-school-os" ],
+    "notBefore" : 0,
+    "groups" : [ ]
+  }, {
+    "id" : "c95544b7-4509-4712-a467-bd9efde5d6c3",
+    "createdTimestamp" : 1784317408066,
+    "username" : "student_3718",
+    "enabled" : true,
+    "totp" : false,
+    "emailVerified" : false,
+    "credentials" : [ {
+      "id" : "87b6dfbc-0c59-4f5f-800c-374e7bbb1524",
+      "type" : "password",
+      "createdDate" : 1784317408119,
+      "secretData" : "{\"value\":\"v7Q8oWJaJw1GRAYnQWIMUAlcMM5fzSlkLQ3XFUCmKDo=\",\"salt\":\"+UAzJwoi39KofmmWp2530Q==\",\"additionalParameters\":{}}",
+      "credentialData" : "{\"hashIterations\":27500,\"algorithm\":\"pbkdf2-sha256\",\"additionalParameters\":{}}"
+    } ],
+    "disableableCredentialTypes" : [ ],
+    "requiredActions" : [ ],
+    "realmRoles" : [ "default-roles-my-school-os" ],
+    "notBefore" : 0,
+    "groups" : [ ]
+  }, {
+    "id" : "9c95a0bc-1adc-4ebd-ba02-e24d02d47638",
+    "createdTimestamp" : 1784317468724,
+    "username" : "student_6435",
+    "enabled" : true,
+    "totp" : false,
+    "emailVerified" : false,
+    "credentials" : [ {
+      "id" : "218d64c3-d044-4212-800c-9a9d72032632",
+      "type" : "password",
+      "createdDate" : 1784317468776,
+      "secretData" : "{\"value\":\"xQ649/V1DtSLB887q4nJRkyOn/OJbIcVxHJbiO5q/gk=\",\"salt\":\"Pw5EbHtVfpeiFtnF1ZYJ8Q==\",\"additionalParameters\":{}}",
+      "credentialData" : "{\"hashIterations\":27500,\"algorithm\":\"pbkdf2-sha256\",\"additionalParameters\":{}}"
+    } ],
+    "disableableCredentialTypes" : [ ],
+    "requiredActions" : [ ],
+    "realmRoles" : [ "default-roles-my-school-os" ],
+    "notBefore" : 0,
+    "groups" : [ ]
+  }, {
+    "id" : "a7feb28e-f51d-4399-b181-80cc60404351",
+    "createdTimestamp" : 1784317349952,
+    "username" : "student_7985",
+    "enabled" : true,
+    "totp" : false,
+    "emailVerified" : false,
+    "credentials" : [ {
+      "id" : "2aa4a22b-9975-42f3-945b-31fc81227a58",
+      "type" : "password",
+      "createdDate" : 1784317349999,
+      "secretData" : "{\"value\":\"/tTBiATG0Z9/jk7DXtzsWeSANH93yYaHqbcND0OQqn0=\",\"salt\":\"H1AZFn1Lrbj+9x49569P/A==\",\"additionalParameters\":{}}",
+      "credentialData" : "{\"hashIterations\":27500,\"algorithm\":\"pbkdf2-sha256\",\"additionalParameters\":{}}"
+    } ],
+    "disableableCredentialTypes" : [ ],
+    "requiredActions" : [ ],
+    "realmRoles" : [ "default-roles-my-school-os" ],
+    "notBefore" : 0,
+    "groups" : [ ]
+  }, {
+    "id" : "2924a712-7394-4758-9946-72d10ac88ded",
+    "createdTimestamp" : 1784305794551,
+    "username" : "testadmin",
+    "enabled" : true,
+    "totp" : false,
+    "emailVerified" : false,
+    "credentials" : [ {
+      "id" : "0072beaa-65b8-48c6-8fc8-b6441717dcea",
+      "type" : "password",
+      "createdDate" : 1784305794626,
+      "secretData" : "{\"value\":\"yDQwCBZBq4yk7ODmJU0jpptmhKH5LrR1cakTcIm0FDI=\",\"salt\":\"xGWYsE9fihM/E2GhkhhJXQ==\",\"additionalParameters\":{}}",
+      "credentialData" : "{\"hashIterations\":27500,\"algorithm\":\"pbkdf2-sha256\",\"additionalParameters\":{}}"
+    } ],
+    "disableableCredentialTypes" : [ ],
+    "requiredActions" : [ ],
+    "realmRoles" : [ "default-roles-my-school-os", "admin" ],
+    "notBefore" : 0,
+    "groups" : [ ]
+  }, {
+    "id" : "064c1cd4-4d29-4804-b526-5ebedfdaa83f",
+    "createdTimestamp" : 1784306148396,
+    "username" : "testadmin_1186",
+    "enabled" : true,
+    "totp" : false,
+    "emailVerified" : false,
+    "credentials" : [ {
+      "id" : "ea0a70ef-ee61-4086-8c11-6f8d7448697c",
+      "type" : "password",
+      "createdDate" : 1784306148476,
+      "secretData" : "{\"value\":\"TDiR0aERdXLhr+Ecd29XM91yQDn9q6saPuTRgacOhFI=\",\"salt\":\"rKpRkiPizQPwcvZpq/7uZg==\",\"additionalParameters\":{}}",
+      "credentialData" : "{\"hashIterations\":27500,\"algorithm\":\"pbkdf2-sha256\",\"additionalParameters\":{}}"
+    } ],
+    "disableableCredentialTypes" : [ ],
+    "requiredActions" : [ ],
+    "realmRoles" : [ "default-roles-my-school-os", "admin" ],
+    "notBefore" : 0,
+    "groups" : [ ]
+  }, {
+    "id" : "7a2d9541-fe6e-41ac-978d-52fcee1a6689",
+    "createdTimestamp" : 1784306385740,
+    "username" : "testadmin_1335",
+    "enabled" : true,
+    "totp" : false,
+    "emailVerified" : false,
+    "credentials" : [ {
+      "id" : "dc4602fb-b997-4c72-9277-c98745ca9993",
+      "type" : "password",
+      "createdDate" : 1784306385809,
+      "secretData" : "{\"value\":\"LCzuXDMQtJDnz8w8KBGx2DTsnjPZNqheLCHUDoGhBnY=\",\"salt\":\"dK+fHGuyZjpmrtnol/YPxw==\",\"additionalParameters\":{}}",
+      "credentialData" : "{\"hashIterations\":27500,\"algorithm\":\"pbkdf2-sha256\",\"additionalParameters\":{}}"
+    } ],
+    "disableableCredentialTypes" : [ ],
+    "requiredActions" : [ ],
+    "realmRoles" : [ "default-roles-my-school-os", "admin" ],
+    "notBefore" : 0,
+    "groups" : [ ]
+  }, {
+    "id" : "e66eac8d-3886-4bab-9fcb-381ba5e55c80",
+    "createdTimestamp" : 1784306026570,
+    "username" : "testadmin_2115",
+    "enabled" : true,
+    "totp" : false,
+    "emailVerified" : false,
+    "credentials" : [ {
+      "id" : "933ff850-cb11-4adc-a393-48c589764499",
+      "type" : "password",
+      "createdDate" : 1784306026689,
+      "secretData" : "{\"value\":\"zts/TueZ4ULLsMHVezPwBE8S9h71FpXQRp+dIOgF0Aw=\",\"salt\":\"GKoKBb9IYFomgRhyGCPxXQ==\",\"additionalParameters\":{}}",
+      "credentialData" : "{\"hashIterations\":27500,\"algorithm\":\"pbkdf2-sha256\",\"additionalParameters\":{}}"
+    } ],
+    "disableableCredentialTypes" : [ ],
+    "requiredActions" : [ ],
+    "realmRoles" : [ "default-roles-my-school-os", "admin" ],
+    "notBefore" : 0,
+    "groups" : [ ]
+  }, {
+    "id" : "88aebb85-7653-4fbd-841d-72c735664dbe",
+    "createdTimestamp" : 1784306215848,
+    "username" : "testadmin_4674",
+    "enabled" : true,
+    "totp" : false,
+    "emailVerified" : false,
+    "credentials" : [ {
+      "id" : "4df6f0d4-9617-4885-9297-d29474fc400f",
+      "type" : "password",
+      "createdDate" : 1784306215898,
+      "secretData" : "{\"value\":\"ob4+dM4Cfjb1BUHpihN4Wt2SRKvTf4WxAd3SHl4L27A=\",\"salt\":\"PQjBVKeqqknpNbCWeb6ejA==\",\"additionalParameters\":{}}",
+      "credentialData" : "{\"hashIterations\":27500,\"algorithm\":\"pbkdf2-sha256\",\"additionalParameters\":{}}"
+    } ],
+    "disableableCredentialTypes" : [ ],
+    "requiredActions" : [ ],
+    "realmRoles" : [ "default-roles-my-school-os", "admin" ],
+    "notBefore" : 0,
+    "groups" : [ ]
+  }, {
+    "id" : "59631f5a-e153-478d-a52c-4da7f86a0ac2",
+    "createdTimestamp" : 1784305846090,
+    "username" : "testadmin_6872",
+    "enabled" : true,
+    "totp" : false,
+    "emailVerified" : false,
+    "credentials" : [ {
+      "id" : "8d07240c-3aa1-4954-883a-4ec1703a1358",
+      "type" : "password",
+      "createdDate" : 1784305846140,
+      "secretData" : "{\"value\":\"nBPOeJ9wlXxxnBLsYL+QitikctxsbQd1C9akbZl2+6A=\",\"salt\":\"5z3g6I5I2wazy9cNBaYuOw==\",\"additionalParameters\":{}}",
+      "credentialData" : "{\"hashIterations\":27500,\"algorithm\":\"pbkdf2-sha256\",\"additionalParameters\":{}}"
+    } ],
+    "disableableCredentialTypes" : [ ],
+    "requiredActions" : [ ],
+    "realmRoles" : [ "default-roles-my-school-os", "admin" ],
+    "notBefore" : 0,
+    "groups" : [ ]
+  }, {
+    "id" : "f38b2364-9871-4a34-b2f4-c29b4240295b",
+    "createdTimestamp" : 1784306346435,
+    "username" : "testadmin_7885",
+    "enabled" : true,
+    "totp" : false,
+    "emailVerified" : false,
+    "credentials" : [ {
+      "id" : "4103012c-f808-4a61-9f72-2dfd9dc240b7",
+      "type" : "password",
+      "createdDate" : 1784306346523,
+      "secretData" : "{\"value\":\"7uLX/+cZ3m5c/dPgQ2Lrj+A3GBaWpPXgcqHrgzEtSxc=\",\"salt\":\"ZNxRv8cpDZJ1clCPZT2DJw==\",\"additionalParameters\":{}}",
+      "credentialData" : "{\"hashIterations\":27500,\"algorithm\":\"pbkdf2-sha256\",\"additionalParameters\":{}}"
+    } ],
+    "disableableCredentialTypes" : [ ],
+    "requiredActions" : [ ],
+    "realmRoles" : [ "default-roles-my-school-os", "admin" ],
+    "notBefore" : 0,
+    "groups" : [ ]
+  }, {
+    "id" : "f5c337ae-cd11-408a-88c9-333b81b21950",
+    "createdTimestamp" : 1784306824430,
+    "username" : "testadmin_8970",
+    "enabled" : true,
+    "totp" : false,
+    "emailVerified" : false,
+    "credentials" : [ {
+      "id" : "9ebe5d8a-08e1-4fd9-81d4-1555025b83db",
+      "type" : "password",
+      "createdDate" : 1784306824574,
+      "secretData" : "{\"value\":\"MoBETxDHpkvvWd+se3cbdaVhqRPQ+sLKyIJ4QzK3ewg=\",\"salt\":\"wEocisnI63fObKVsXB/F2w==\",\"additionalParameters\":{}}",
+      "credentialData" : "{\"hashIterations\":27500,\"algorithm\":\"pbkdf2-sha256\",\"additionalParameters\":{}}"
+    } ],
+    "disableableCredentialTypes" : [ ],
+    "requiredActions" : [ ],
+    "realmRoles" : [ "default-roles-my-school-os", "admin" ],
+    "notBefore" : 0,
+    "groups" : [ ]
+  } ]
+}

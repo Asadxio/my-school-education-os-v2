@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Service Status — My School Education OS</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="container status-container">
+    <!-- Header -->
+    <header class="status-header">
+      <div class="brand">
+        <span class="logo-icon">📊</span>
+        <span class="logo-text">MySchool OS <span class="badge">Status</span></span>
+      </div>
+      <div class="header-links">
+        <a href="https://myschool-education-os-prod.netlify.app" target="_blank">Marketing Site</a>
+        <a href="https://docs.myschool-education-os-prod.netlify.app" target="_blank">Docs Portal</a>
+      </div>
+    </header>
+
+    <!-- Overall Banner -->
+    <div class="status-banner operational">
+      <span class="pulse-indicator"></span>
+      <h2>All Systems Operational</h2>
+      <p>All core modules and infrastructure databases are running normally.</p>
+    </div>
+
+    <!-- Uptime Grid List -->
+    <div class="services-panel">
+      <h3>Active Services</h3>
+      
+      <!-- Service 1 -->
+      <div class="service-item">
+        <div class="service-meta">
+          <span class="service-name">API Gateway</span>
+          <span class="service-status operational">Operational</span>
+        </div>
+        <div class="uptime-graph" id="gateway-graph">
+          <!-- 30 uptime bars generated via JS -->
+        </div>
+        <div class="graph-legend">
+          <span>30 days ago</span>
+          <span>99.98% uptime</span>
+          <span>Today</span>
+        </div>
+      </div>
+
+      <!-- Service 2 -->
+      <div class="service-item">
+        <div class="service-meta">
+          <span class="service-name">Academics Microservice</span>
+          <span class="service-status operational">Operational</span>
+        </div>
+        <div class="uptime-graph" id="academics-graph"></div>
+        <div class="graph-legend">
+          <span>30 days ago</span>
+          <span>100.0% uptime</span>
+          <span>Today</span>
+        </div>
+      </div>
+
+      <!-- Service 3 -->
+      <div class="service-item">
+        <div class="service-meta">
+          <span class="service-name">Admissions Portal</span>
+          <span class="service-status operational">Operational</span>
+        </div>
+        <div class="uptime-graph" id="admissions-graph"></div>
+        <div class="graph-legend">
+          <span>30 days ago</span>
+          <span>99.95% uptime</span>
+          <span>Today</span>
+        </div>
+      </div>
+
+      <!-- Service 4 -->
+      <div class="service-item">
+        <div class="service-meta">
+          <span class="service-name">Finance & Invoicing Engine</span>
+          <span class="service-status operational">Operational</span>
+        </div>
+        <div class="uptime-graph" id="finance-graph"></div>
+        <div class="graph-legend">
+          <span>30 days ago</span>
+          <span>99.99% uptime</span>
+          <span>Today</span>
+        </div>
+      </div>
+
+      <!-- Service 5 -->
+      <div class="service-item">
+        <div class="service-meta">
+          <span class="service-name">Keycloak Authentication Realm</span>
+          <span class="service-status operational">Operational</span>
+        </div>
+        <div class="uptime-graph" id="keycloak-graph"></div>
+        <div class="graph-legend">
+          <span>30 days ago</span>
+          <span>100.0% uptime</span>
+          <span>Today</span>
+        </div>
+      </div>
+
+      <!-- Service 6 -->
+      <div class="service-item">
+        <div class="service-meta">
+          <span class="service-name">PostgreSQL Master Cluster</span>
+          <span class="service-status operational">Operational</span>
+        </div>
+        <div class="uptime-graph" id="postgres-graph"></div>
+        <div class="graph-legend">
+          <span>30 days ago</span>
+          <span>100.0% uptime</span>
+          <span>Today</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Incidents Timeline -->
+    <div class="incidents-panel">
+      <h3>Incident History</h3>
+      
+      <!-- Incident 1 -->
+      <div class="incident-day">
+        <div class="incident-date">July 25, 2026</div>
+        <div class="incident-events">
+          <div class="incident-event">
+            <span class="badge resolved">Resolved</span>
+            <strong>Netlify Plugin Path Conflict</strong>
+            <p class="incident-desc">We experienced route 404 errors due to Netlify Next.js runtime plugin conflicts during the production static build deploy. The build settings were modified to bypass Next.js runtime build triggers and successfully compile in pure static mode. All routes are now live.</p>
+            <span class="incident-time">Duration: 1h 12m</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Incident 2 -->
+      <div class="incident-day">
+        <div class="incident-date">July 18, 2026</div>
+        <div class="incident-no-events">No incidents reported on this day.</div>
+      </div>
+
+      <!-- Incident 3 -->
+      <div class="incident-day">
+        <div class="incident-date">July 17, 2026</div>
+        <div class="incident-events">
+          <div class="incident-event">
+            <span class="badge resolved">Resolved</span>
+            <strong>Database Migration Lock Issue</strong>
+            <p class="incident-desc">Migrations were temporarily blocked during a deployment rollout due to connection pool transaction locks. The locking transaction was terminated, and connection timeouts were adjusted. Database migrations upgraded successfully.</p>
+            <span class="incident-time">Duration: 42m</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Footer -->
+    <footer class="status-footer">
+      <p>&copy; 2026 MySchool Education OS Inc. Powered by Netlify.</p>
+    </footer>
+  </div>
+</body>
+</html>

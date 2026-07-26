@@ -1,0 +1,3 @@
+Method,Name,Error,Occurrences,First Seen,Last Seen
+POST,POST /api/v1/attendance/records,HTTPError('400 Client Error: Bad Request for url: POST /api/v1/attendance/records'),8,2026-07-24T19:58:30Z,2026-07-24T19:58:58Z
+POST,Keycloak JWT Authentication,"ConnectionResetError(10054, 'An existing connection was forcibly closed by the remote host', None, 10054, None)",78,2026-07-24T19:58:53Z,2026-07-24T19:58:59Z

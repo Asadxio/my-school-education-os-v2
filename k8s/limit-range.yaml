@@ -1,0 +1,36 @@
+---
+# LimitRange — platform namespace
+# Sets default CPU and memory requests/limits for all containers.
+# Prevents runaway resource consumption and ensures QoS classification.
+apiVersion: v1
+kind: LimitRange
+metadata:
+  name: platform-limits
+  namespace: platform
+spec:
+  limits:
+    # Container defaults
+    - type: Container
+      default:
+        cpu: "500m"
+        memory: "512Mi"
+      defaultRequest:
+        cpu: "100m"
+        memory: "128Mi"
+      max:
+        cpu: "4"
+        memory: "4Gi"
+      min:
+        cpu: "50m"
+        memory: "64Mi"
+    # Pod-level ceiling
+    - type: Pod
+      max:
+        cpu: "8"
+        memory: "8Gi"
+    # PVC size limits
+    - type: PersistentVolumeClaim
+      max:
+        storage: "100Gi"
+      min:
+        storage: "1Gi"

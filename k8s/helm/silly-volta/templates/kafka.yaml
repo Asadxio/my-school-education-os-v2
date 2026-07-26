@@ -1,0 +1,97 @@
+{{- if .Values.kafka.enabled }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "silly-volta.fullname" . }}-kafka
+  labels:
+    app: kafka
+spec:
+  ports:
+    - port: 9092
+      name: client
+  selector:
+    app: kafka
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "silly-volta.fullname" . }}-kafka-headless
+  labels:
+    app: kafka
+spec:
+  ports:
+    - port: 9092
+      name: client
+    - port: 9093
+      name: controller
+  clusterIP: None
+  selector:
+    app: kafka
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ include "silly-volta.fullname" . }}-kafka
+  labels:
+    app: kafka
+spec:
+  serviceName: {{ include "silly-volta.fullname" . }}-kafka-headless
+  replicas: {{ .Values.kafka.replicas }}
+  selector:
+    matchLabels:
+      app: kafka
+  template:
+    metadata:
+      labels:
+        app: kafka
+    spec:
+      containers:
+        - name: kafka
+          image: {{ .Values.kafka.image }}
+          ports:
+            - containerPort: 9092
+            - containerPort: 9093
+          command:
+            - sh
+            - -exc
+            - |
+              export KAFKA_NODE_ID=${HOSTNAME##*-}
+              export KAFKA_CONTROLLER_QUORUM_VOTERS=""
+              for i in $(seq 0 $(({{ .Values.kafka.replicas }} - 1))); do
+                if [ -n "$KAFKA_CONTROLLER_QUORUM_VOTERS" ]; then
+                  KAFKA_CONTROLLER_QUORUM_VOTERS="$KAFKA_CONTROLLER_QUORUM_VOTERS,"
+                fi
+                KAFKA_CONTROLLER_QUORUM_VOTERS="${KAFKA_CONTROLLER_QUORUM_VOTERS}${i}@{{ include "silly-volta.fullname" . }}-kafka-${i}.{{ include "silly-volta.fullname" . }}-kafka-headless.{{ .Release.Namespace }}.svc.cluster.local:9093"
+              done
+              export KAFKA_CONTROLLER_QUORUM_VOTERS
+              exec /opt/bitnami/scripts/kafka/entrypoint.sh /opt/bitnami/scripts/kafka/run.sh
+          env:
+            - name: KAFKA_CFG_PROCESS_ROLES
+              value: "broker,controller"
+            - name: KAFKA_CFG_CONTROLLER_LISTENER_NAMES
+              value: "CONTROLLER"
+            - name: KAFKA_CFG_LISTENERS
+              value: "PLAINTEXT://:9092,CONTROLLER://:9093"
+            - name: KAFKA_CFG_LISTENER_SECURITY_PROTOCOL_MAP
+              value: "CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT"
+            - name: KAFKA_CFG_ADVERTISED_LISTENERS
+              value: "PLAINTEXT://$(HOSTNAME).{{ include "silly-volta.fullname" . }}-kafka-headless.{{ .Release.Namespace }}.svc.cluster.local:9092"
+            - name: KAFKA_KRAFT_CLUSTER_ID
+              value: "KafkaKRaftClusterId12345"
+          volumeMounts:
+            - name: data
+              mountPath: /bitnami/kafka
+          resources:
+            {{- toYaml .Values.kafka.resources | nindent 12 }}
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: [ "ReadWriteOnce" ]
+        {{- if .Values.kafka.storage.storageClass }}
+        storageClassName: {{ .Values.kafka.storage.storageClass }}
+        {{- end }}
+        resources:
+          requests:
+            storage: {{ .Values.kafka.storage.size }}
+{{- end }}

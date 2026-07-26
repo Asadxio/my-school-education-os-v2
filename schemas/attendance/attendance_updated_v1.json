@@ -1,0 +1,25 @@
+{
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "title": "AttendanceUpdated",
+    "type": "object",
+    "properties": {
+        "record_id": {
+            "type": "string"
+        },
+        "student_id": {
+            "type": "string"
+        },
+        "course_id": {
+            "type": "string"
+        },
+        "status": {
+            "type": "string",
+            "enum": ["PRESENT", "ABSENT", "LATE", "EXCUSED"]
+        },
+        "date": {
+            "type": "string",
+            "format": "date"
+        }
+    },
+    "required": ["record_id", "student_id", "course_id", "status", "date"]
+}

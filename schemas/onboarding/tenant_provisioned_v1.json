@@ -1,0 +1,14 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "TenantProvisioned",
+  "type": "object",
+  "properties": {
+    "tenant_id": { "type": "string" },
+    "school_name": { "type": "string" },
+    "logo_url": { "type": ["string", "null"] },
+    "primary_color": { "type": "string" },
+    "secondary_color": { "type": "string" },
+    "theme_mode": { "type": "string" }
+  },
+  "required": ["tenant_id", "school_name", "primary_color", "secondary_color", "theme_mode"]
+}

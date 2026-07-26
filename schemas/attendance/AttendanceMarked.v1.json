@@ -1,0 +1,18 @@
+{
+  "$id": "https://silly-volta.edu/schemas/attendance/AttendanceMarked.v1.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "AttendanceMarked",
+  "type": "object",
+  "properties": {
+    "student_id": {
+      "type": "string"
+    },
+    "course_id": {
+      "type": "string"
+    },
+    "present": {
+      "type": "boolean"
+    }
+  },
+  "required": ["student_id", "course_id", "present"]
+}

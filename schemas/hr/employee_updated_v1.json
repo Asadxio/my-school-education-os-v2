@@ -1,0 +1,14 @@
+{
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "title": "EmployeeUpdated",
+    "type": "object",
+    "properties": {
+        "employee_id": { "type": "string" },
+        "first_name":  { "type": "string" },
+        "last_name":   { "type": "string" },
+        "department":  { "type": "string" },
+        "designation": { "type": "string" },
+        "status":      { "type": "string" }
+    },
+    "required": ["employee_id"]
+}

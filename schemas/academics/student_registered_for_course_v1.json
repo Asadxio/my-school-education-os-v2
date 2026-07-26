@@ -1,0 +1,15 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "StudentRegisteredForCourse",
+  "type": "object",
+  "properties": {
+    "registration_id": { "type": "string" },
+    "student_id": { "type": "string" },
+    "offering_id": { "type": "string" },
+    "course_id": { "type": "string" },
+    "term_id": { "type": "string" },
+    "credits": { "type": "integer" },
+    "correlation_id": { "type": "string" }
+  },
+  "required": ["registration_id", "student_id", "offering_id", "course_id", "term_id", "credits"]
+}

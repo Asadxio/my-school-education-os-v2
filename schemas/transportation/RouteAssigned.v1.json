@@ -1,0 +1,15 @@
+{
+  "$id": "https://silly-volta.edu/schemas/transportation/RouteAssigned.v1.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "RouteAssigned",
+  "type": "object",
+  "properties": {
+    "student_id": {
+      "type": "string"
+    },
+    "route_id": {
+      "type": "string"
+    }
+  },
+  "required": ["student_id", "route_id"]
+}

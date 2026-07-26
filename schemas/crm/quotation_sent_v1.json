@@ -1,0 +1,20 @@
+{
+  "title": "QuotationSent",
+  "type": "object",
+  "properties": {
+    "opportunity_id": {
+      "type": "string"
+    },
+    "quotation_id": {
+      "type": "string"
+    },
+    "amount": {
+      "type": "number"
+    }
+  },
+  "required": [
+    "opportunity_id",
+    "quotation_id",
+    "amount"
+  ]
+}

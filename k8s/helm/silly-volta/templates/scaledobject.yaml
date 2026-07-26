@@ -1,0 +1,21 @@
+{{- $defaults := .Values.defaults }}
+{{- range $name, $config := .Values.microservices }}
+---
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: {{ $name }}-scaledobject
+  namespace: {{ $.Values.namespace }}
+  labels:
+    app: {{ $name }}
+spec:
+  scaleTargetRef:
+    name: {{ $name }}
+  minReplicaCount: {{ if $config.keda }}{{ default $defaults.keda.minReplicaCount $config.keda.minReplicaCount }}{{ else }}{{ $defaults.keda.minReplicaCount }}{{ end }}
+  maxReplicaCount: {{ if $config.keda }}{{ default $defaults.keda.maxReplicaCount $config.keda.maxReplicaCount }}{{ else }}{{ $defaults.keda.maxReplicaCount }}{{ end }}
+  triggers:
+    - type: cpu
+      metadata:
+        type: Utilization
+        value: "{{ if $config.keda }}{{ default $defaults.keda.cpuUtilization $config.keda.cpuUtilization }}{{ else }}{{ $defaults.keda.cpuUtilization }}{{ end }}"
+{{- end }}

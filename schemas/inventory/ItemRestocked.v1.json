@@ -1,0 +1,15 @@
+{
+  "$id": "https://silly-volta.edu/schemas/inventory/ItemRestocked.v1.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ItemRestocked",
+  "type": "object",
+  "properties": {
+    "item_id": {
+      "type": "string"
+    },
+    "quantity": {
+      "type": "number"
+    }
+  },
+  "required": ["item_id", "quantity"]
+}

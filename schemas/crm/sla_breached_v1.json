@@ -1,0 +1,16 @@
+{
+  "title": "SLABreached",
+  "type": "object",
+  "properties": {
+    "ticket_id": {
+      "type": "string"
+    },
+    "sla_type": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "ticket_id",
+    "sla_type"
+  ]
+}

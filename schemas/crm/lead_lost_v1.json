@@ -1,0 +1,16 @@
+{
+  "title": "LeadLost",
+  "type": "object",
+  "properties": {
+    "lead_id": {
+      "type": "string"
+    },
+    "reason": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "lead_id",
+    "reason"
+  ]
+}

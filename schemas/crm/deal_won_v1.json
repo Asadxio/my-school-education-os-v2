@@ -1,0 +1,16 @@
+{
+  "title": "DealWon",
+  "type": "object",
+  "properties": {
+    "opportunity_id": {
+      "type": "string"
+    },
+    "revenue": {
+      "type": "number"
+    }
+  },
+  "required": [
+    "opportunity_id",
+    "revenue"
+  ]
+}

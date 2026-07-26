@@ -1,0 +1,15 @@
+{
+  "$id": "https://silly-volta.edu/schemas/academics/CourseCreated.v1.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "CourseCreated",
+  "type": "object",
+  "properties": {
+    "course_id": {
+      "type": "string"
+    },
+    "name": {
+      "type": "string"
+    }
+  },
+  "required": ["course_id", "name"]
+}

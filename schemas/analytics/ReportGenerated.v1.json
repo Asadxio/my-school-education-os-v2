@@ -1,0 +1,15 @@
+{
+  "$id": "https://silly-volta.edu/schemas/analytics/ReportGenerated.v1.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ReportGenerated",
+  "type": "object",
+  "properties": {
+    "report_id": {
+      "type": "string"
+    },
+    "type": {
+      "type": "string"
+    }
+  },
+  "required": ["report_id", "type"]
+}

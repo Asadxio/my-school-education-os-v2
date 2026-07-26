@@ -1,0 +1,14 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "GradeSubmitted",
+  "type": "object",
+  "properties": {
+    "grade_id": { "type": "string" },
+    "student_id": { "type": "string" },
+    "offering_id": { "type": "string" },
+    "grade_value": { "type": "string" },
+    "version": { "type": "integer" },
+    "correlation_id": { "type": "string" }
+  },
+  "required": ["grade_id", "student_id", "offering_id", "grade_value", "version"]
+}

@@ -1,0 +1,20 @@
+{
+  "title": "OpportunityCreated",
+  "type": "object",
+  "properties": {
+    "opportunity_id": {
+      "type": "string"
+    },
+    "lead_id": {
+      "type": "string"
+    },
+    "expected_revenue": {
+      "type": "number"
+    }
+  },
+  "required": [
+    "opportunity_id",
+    "lead_id",
+    "expected_revenue"
+  ]
+}

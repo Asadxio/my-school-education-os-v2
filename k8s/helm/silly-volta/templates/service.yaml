@@ -1,0 +1,21 @@
+{{- $defaults := .Values.defaults }}
+{{- range $name, $config := .Values.microservices }}
+{{- if $config.createService | default false }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+  namespace: {{ $.Values.namespace }}
+  labels:
+    app: {{ $name }}
+spec:
+  selector:
+    app: {{ $name }}
+  ports:
+    - port: 80
+      targetPort: {{ $config.port | default $defaults.port }}
+      protocol: TCP
+      name: http
+{{- end }}
+{{- end }}

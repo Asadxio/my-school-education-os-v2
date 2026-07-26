@@ -1,0 +1,40 @@
+---
+# TopologySpreadConstraints patch for core-gateway Deployment
+# Ensures replicas are spread across availability zones with maxSkew=1.
+# Apply with: kubectl patch deployment core-gateway --patch-file k8s/topology-spread.yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: core-gateway
+  namespace: platform
+spec:
+  template:
+    spec:
+      topologySpreadConstraints:
+        # Spread across zones
+        - maxSkew: 1
+          topologyKey: topology.kubernetes.io/zone
+          whenUnsatisfiable: DoNotSchedule
+          labelSelector:
+            matchLabels:
+              app: core-gateway
+        # Spread across nodes (best-effort)
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              app: core-gateway
+      affinity:
+        podAntiAffinity:
+          # Preferred: avoid co-locating two gateway pods on the same node
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              podAffinityTerm:
+                labelSelector:
+                  matchExpressions:
+                    - key: app
+                      operator: In
+                      values:
+                        - core-gateway
+                topologyKey: kubernetes.io/hostname

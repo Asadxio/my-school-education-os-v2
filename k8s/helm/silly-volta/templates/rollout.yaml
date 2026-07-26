@@ -1,0 +1,58 @@
+{{- range $serviceName, $serviceConfig := .Values.microservices }}
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Rollout
+metadata:
+  name: silly-volta-{{ $serviceName }}
+  namespace: platform
+  labels:
+    app: {{ $serviceName }}
+spec:
+  replicas: {{ $.Values.replicaCount | default 3 }}
+  revisionHistoryLimit: 3
+  selector:
+    matchLabels:
+      app: {{ $serviceName }}
+  template:
+    metadata:
+      labels:
+        app: {{ $serviceName }}
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+      containers:
+        - name: {{ $serviceName }}
+          image: "{{ $.Values.image.repository }}/{{ $serviceName }}:{{ $.Values.image.tag }}"
+          ports:
+            - containerPort: {{ $serviceConfig.port }}
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
+          envFrom:
+            - secretRef:
+                name: {{ $serviceName }}-ext-secret
+          env:
+            - name: OPENFEATURE_PROVIDER
+              value: unleash
+            - name: UNLEASH_URL
+              value: http://unleash-server.platform.svc.cluster.local:4242/api/
+  strategy:
+    canary:
+      steps:
+        - setWeight: 20
+        - pause: {duration: 5m}
+        - analysis:
+            templates:
+            - templateName: performance-gate
+            args:
+            - name: service-name
+              value: silly-volta-{{ $serviceName }}
+        - setWeight: 50
+        - pause: {duration: 2m}
+        - setWeight: 100
+{{- end }}

@@ -1,0 +1,9 @@
+{
+    "backup_duration_seconds": 4.79,
+    "pg_backup_size_bytes": 2265848,
+    "redis_backup_size_bytes": 204,
+    "integrity_check": "PASS",
+    "restore_duration_seconds": 13.29,
+    "data_loss_rows": 0,
+    "smoke_test": "PASS"
+}

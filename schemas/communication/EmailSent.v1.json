@@ -1,0 +1,15 @@
+{
+  "$id": "https://silly-volta.edu/schemas/communication/EmailSent.v1.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "EmailSent",
+  "type": "object",
+  "properties": {
+    "message_id": {
+      "type": "string"
+    },
+    "recipient": {
+      "type": "string"
+    }
+  },
+  "required": ["message_id", "recipient"]
+}

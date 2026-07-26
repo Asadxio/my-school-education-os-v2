@@ -1,0 +1,69 @@
+{{- if .Values.minio.enabled }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "silly-volta.fullname" . }}-minio-headless
+  labels:
+    app: minio
+spec:
+  clusterIP: None
+  ports:
+    - port: {{ .Values.minio.apiPort }}
+      name: api
+    - port: {{ .Values.minio.consolePort }}
+      name: console
+  selector:
+    app: minio
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ include "silly-volta.fullname" . }}-minio
+  labels:
+    app: minio
+spec:
+  serviceName: {{ include "silly-volta.fullname" . }}-minio-headless
+  replicas: {{ .Values.minio.replicas }}
+  selector:
+    matchLabels:
+      app: minio
+  template:
+    metadata:
+      labels:
+        app: minio
+    spec:
+      containers:
+        - name: minio
+          image: {{ .Values.minio.image }}
+          args:
+            - server
+            - http://{{ include "silly-volta.fullname" . }}-minio-{0...{{ sub .Values.minio.replicas 1 }}}.{{ include "silly-volta.fullname" . }}-minio-headless.{{ .Release.Namespace }}.svc.cluster.local/data
+            - --console-address
+            - ":{{ .Values.minio.consolePort }}"
+            - --address
+            - ":{{ .Values.minio.apiPort }}"
+          env:
+            - name: MINIO_ROOT_USER
+              value: {{ .Values.minio.rootUser | quote }}
+            - name: MINIO_ROOT_PASSWORD
+              value: {{ .Values.minio.rootPassword | quote }}
+          ports:
+            - containerPort: {{ .Values.minio.apiPort }}
+            - containerPort: {{ .Values.minio.consolePort }}
+          volumeMounts:
+            - name: data
+              mountPath: /data
+          resources:
+            {{- toYaml .Values.minio.resources | nindent 12 }}
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: [ "ReadWriteOnce" ]
+        {{- if .Values.minio.storage.storageClass }}
+        storageClassName: {{ .Values.minio.storage.storageClass }}
+        {{- end }}
+        resources:
+          requests:
+            storage: {{ .Values.minio.storage.size }}
+{{- end }}

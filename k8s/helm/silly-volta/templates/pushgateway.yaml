@@ -1,0 +1,40 @@
+{{- if .Values.observability.pushgateway.enabled }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: pushgateway
+  namespace: {{ .Values.observability.namespace | default "monitoring" }}
+  labels:
+    app: pushgateway
+spec:
+  replicas: {{ .Values.observability.pushgateway.replicas }}
+  selector:
+    matchLabels:
+      app: pushgateway
+  template:
+    metadata:
+      labels:
+        app: pushgateway
+    spec:
+      containers:
+        - name: pushgateway
+          image: {{ .Values.observability.pushgateway.image }}
+          ports:
+            - containerPort: {{ .Values.observability.pushgateway.port }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: pushgateway
+  namespace: {{ .Values.observability.namespace | default "monitoring" }}
+  labels:
+    app: pushgateway
+spec:
+  type: {{ .Values.observability.pushgateway.serviceType }}
+  ports:
+    - port: {{ .Values.observability.pushgateway.port }}
+      targetPort: {{ .Values.observability.pushgateway.port }}
+      protocol: TCP
+  selector:
+    app: pushgateway
+{{- end }}

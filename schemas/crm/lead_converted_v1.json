@@ -1,0 +1,16 @@
+{
+  "title": "LeadConverted",
+  "type": "object",
+  "properties": {
+    "lead_id": {
+      "type": "string"
+    },
+    "customer_id": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "lead_id",
+    "customer_id"
+  ]
+}

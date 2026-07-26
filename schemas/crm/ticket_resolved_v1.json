@@ -1,0 +1,16 @@
+{
+  "title": "TicketResolved",
+  "type": "object",
+  "properties": {
+    "ticket_id": {
+      "type": "string"
+    },
+    "resolution_time_hours": {
+      "type": "number"
+    }
+  },
+  "required": [
+    "ticket_id",
+    "resolution_time_hours"
+  ]
+}

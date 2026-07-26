@@ -1,0 +1,26 @@
+---
+# ResourceQuota — platform namespace
+# Limits total CPU, memory, and pod count for the platform namespace.
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: platform-quota
+  namespace: platform
+spec:
+  hard:
+    # Compute
+    requests.cpu: "16"
+    requests.memory: "32Gi"
+    limits.cpu: "32"
+    limits.memory: "64Gi"
+    # Workloads
+    pods: "50"
+    deployments.apps: "20"
+    replicasets.apps: "40"
+    # Storage
+    persistentvolumeclaims: "10"
+    requests.storage: "500Gi"
+    # Services
+    services: "20"
+    services.loadbalancers: "2"
+    services.nodeports: "0"

@@ -1,0 +1,8 @@
+{
+  "name": "@myschool/marketing",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "build": "mkdir -p dist && cp index.html style.css main.js dist/ 2>/dev/null || (mkdir dist & copy index.html dist\\index.html & copy style.css dist\\style.css & copy main.js dist\\main.js)"
+  }
+}

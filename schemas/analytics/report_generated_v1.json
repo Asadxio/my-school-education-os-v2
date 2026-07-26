@@ -1,0 +1,20 @@
+{
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "title": "ReportGenerated",
+    "type": "object",
+    "properties": {
+        "report_id": {
+            "type": "string"
+        },
+        "report_type": {
+            "type": "string"
+        },
+        "generated_by": {
+            "type": "string"
+        },
+        "s3_key": {
+            "type": "string"
+        }
+    },
+    "required": ["report_id", "report_type", "generated_by", "s3_key"]
+}

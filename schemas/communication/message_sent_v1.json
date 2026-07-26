@@ -1,0 +1,21 @@
+{
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "title": "MessageSent",
+    "type": "object",
+    "properties": {
+        "message_id": {
+            "type": "string"
+        },
+        "recipient_id": {
+            "type": "string"
+        },
+        "channel": {
+            "type": "string",
+            "enum": ["EMAIL", "SMS", "PUSH"]
+        },
+        "subject": {
+            "type": "string"
+        }
+    },
+    "required": ["message_id", "recipient_id", "channel", "subject"]
+}

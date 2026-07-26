@@ -1,0 +1,17 @@
+{
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "title": "CourseEnrolled",
+    "type": "object",
+    "properties": {
+        "enrollment_id": {
+            "type": "string"
+        },
+        "course_id": {
+            "type": "string"
+        },
+        "student_id": {
+            "type": "string"
+        }
+    },
+    "required": ["enrollment_id", "course_id", "student_id"]
+}

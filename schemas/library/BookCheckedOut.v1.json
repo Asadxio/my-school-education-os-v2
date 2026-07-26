@@ -1,0 +1,15 @@
+{
+  "$id": "https://silly-volta.edu/schemas/library/BookCheckedOut.v1.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "BookCheckedOut",
+  "type": "object",
+  "properties": {
+    "book_id": {
+      "type": "string"
+    },
+    "student_id": {
+      "type": "string"
+    }
+  },
+  "required": ["book_id", "student_id"]
+}

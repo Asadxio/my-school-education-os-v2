@@ -1,0 +1,20 @@
+{
+  "title": "TicketCreated",
+  "type": "object",
+  "properties": {
+    "ticket_id": {
+      "type": "string"
+    },
+    "title": {
+      "type": "string"
+    },
+    "priority": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "ticket_id",
+    "title",
+    "priority"
+  ]
+}

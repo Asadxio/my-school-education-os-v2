@@ -1,0 +1,15 @@
+{
+  "$id": "https://silly-volta.edu/schemas/hr/EmployeeHired.v1.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "EmployeeHired",
+  "type": "object",
+  "properties": {
+    "employee_id": {
+      "type": "string"
+    },
+    "role": {
+      "type": "string"
+    }
+  },
+  "required": ["employee_id", "role"]
+}

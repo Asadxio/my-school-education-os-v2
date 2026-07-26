@@ -1,0 +1,17 @@
+{
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "title": "BookAdded",
+    "type": "object",
+    "properties": {
+        "book_id": {
+            "type": "string"
+        },
+        "isbn": {
+            "type": "string"
+        },
+        "title": {
+            "type": "string"
+        }
+    },
+    "required": ["book_id", "isbn", "title"]
+}

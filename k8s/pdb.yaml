@@ -1,0 +1,40 @@
+---
+# PodDisruptionBudget — Education OS Core Gateway
+# Ensures at least 1 replica is always available during node drain / rolling updates.
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: core-gateway-pdb
+  namespace: platform
+  labels:
+    app: core-gateway
+    component: disruption-budget
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: core-gateway
+---
+# PodDisruptionBudget — Outbox Worker
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: outbox-worker-pdb
+  namespace: platform
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: outbox-worker
+---
+# PodDisruptionBudget — Consumer Worker
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: consumer-worker-pdb
+  namespace: platform
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: consumer-worker

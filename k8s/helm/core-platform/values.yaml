@@ -1,0 +1,90 @@
+global:
+  namespace: core-education
+
+services:
+  graphqlGateway:
+    replicaCount: 2
+    image:
+      repository: core-platform/graphql-gateway
+      tag: "latest"
+      pullPolicy: IfNotPresent
+    service:
+      type: ClusterIP
+      port: 8080
+    resources:
+      requests:
+        cpu: 100m
+        memory: 128Mi
+      limits:
+        cpu: 500m
+        memory: 256Mi
+
+  admissions:
+    replicaCount: 2
+    image:
+      repository: core-platform/admissions
+      tag: "latest"
+      pullPolicy: IfNotPresent
+    service:
+      port: 8005
+
+  academics:
+    replicaCount: 2
+    image:
+      repository: core-platform/academics
+      tag: "latest"
+    service:
+      port: 8001
+
+  finance:
+    replicaCount: 2
+    image:
+      repository: core-platform/finance
+      tag: "latest"
+    service:
+      port: 8006
+
+  hr:
+    replicaCount: 1
+    image:
+      repository: core-platform/hr
+      tag: "latest"
+    service:
+      port: 8003
+
+  library:
+    replicaCount: 1
+    image:
+      repository: core-platform/library
+      tag: "latest"
+    service:
+      port: 8002
+
+  outbox-worker:
+    replicaCount: 1
+    image:
+      repository: core-platform/outbox-worker
+      tag: "latest"
+      pullPolicy: IfNotPresent
+  
+  consumer-worker:
+    replicaCount: 2
+    image:
+      repository: core-platform/consumer-worker
+      tag: "latest"
+      pullPolicy: IfNotPresent
+
+postgresql:
+  enabled: true
+  auth:
+    username: core
+    password: corepassword
+    database: core_db
+
+kafka:
+  enabled: true
+  replicaCount: 3
+
+redis:
+  enabled: true
+  architecture: standalone

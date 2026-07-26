@@ -1,0 +1,13 @@
+{
+    "timestamp": "2026-07-24T20:49:44.289728+00:00",
+    "backups": {
+        "postgres_logical": {
+            "file": "pg_dump_20260725021944.sql.enc",
+            "sha256": "4f3037ccb441580852aa0d6639376425430bc5a3ff164127da8c34a5647eab36"
+        },
+        "redis": {
+            "file": "redis_dump_20260725021945.rdb.enc",
+            "sha256": "7c211ca62cede8f3ce3fc6087a7a5733cd41e13419c7e67ffefb637d13d08e8e"
+        }
+    }
+}

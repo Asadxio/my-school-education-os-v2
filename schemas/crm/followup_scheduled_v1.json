@@ -1,0 +1,11 @@
+{
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "title": "FollowUpScheduled",
+    "type": "object",
+    "properties": {
+        "followup_id": { "type": "string" },
+        "lead_id":     { "type": "string" },
+        "notes":       { "type": "string" }
+    },
+    "required": ["followup_id", "lead_id"]
+}

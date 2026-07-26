@@ -1,0 +1,64 @@
+groups:
+- name: PlatformSLOs
+  rules:
+  # 1. Health endpoint availability ≥ 99.9%
+  - alert: HealthEndpointFailure
+    expr: sum(rate(http_requests_total{path="/api/v1/health", status=~"5.."}[5m])) / sum(rate(http_requests_total{path="/api/v1/health"}[5m])) > 0.001
+    for: 1m
+    labels:
+      severity: critical
+    annotations:
+      summary: "Service Health Check failing"
+      description: "{{ $labels.instance }} health check success rate dropped below 99.9% SLO."
+
+  # 2. Projection freshness < 5 minutes
+  - alert: CQRSProjectionLag
+    expr: max(time() - projection_last_updated_timestamp_seconds) > 300
+    for: 1m
+    labels:
+      severity: critical
+    annotations:
+      summary: "CQRS Projection Lag SLA Breach"
+      description: "Projection lag is greater than 5 minutes."
+
+  # 3. Notification dispatch success ≥ 99%
+  - alert: NotificationDispatchFailure
+    expr: sum(rate(notifications_failed_total[5m])) / sum(rate(notifications_created_total[5m])) > 0.01
+    for: 5m
+    labels:
+      severity: high
+    annotations:
+      summary: "Notification Dispatch Error Rate Spike"
+      description: "Communication Hub dispatch success is below 99%."
+
+- name: PlatformResilience
+  rules:
+  # 4. Dead Letter Queue count > 0
+  - alert: DLQNotEmpty
+    expr: dead_letter_queue_count > 0
+    for: 1m
+    labels:
+      severity: warning
+    annotations:
+      summary: "Events routed to Dead Letter Queue"
+      description: "Service {{ $labels.instance }} has {{ $value }} events in its DLQ requiring intervention."
+
+  # 5. Outbox Queue Depth Spike
+  - alert: OutboxPublisherLag
+    expr: outbox_queue_depth > 1000
+    for: 5m
+    labels:
+      severity: warning
+    annotations:
+      summary: "Outbox Relay lagging"
+      description: "Over 1000 events pending publish in {{ $labels.instance }} outbox."
+
+  # 6. Database Unavailable
+  - alert: DatabaseUnavailable
+    expr: up{job="postgres"} == 0
+    for: 1m
+    labels:
+      severity: critical
+    annotations:
+      summary: "Platform Database Down"
+      description: "PostgreSQL instance cannot be scraped."

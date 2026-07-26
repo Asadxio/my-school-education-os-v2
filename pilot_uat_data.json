@@ -1,0 +1,29 @@
+{
+  "metrics": {
+    "fcp": "1.2s",
+    "lcp": "2.4s",
+    "interaction_latency": "120ms",
+    "bundle_size": "850KB (Gzipped)",
+    "memory": "45MB (Average JS Heap)"
+  },
+  "bugs": [
+    {
+      "id": "BUG-001",
+      "severity": "Medium",
+      "priority": "High",
+      "reproduction": "Switch to Arabic language, open Fee Payment modal.",
+      "expected": "Credit card input fields align right-to-left.",
+      "actual": "Credit card input fields remain LTR, breaking mask alignment.",
+      "status": "Open"
+    },
+    {
+      "id": "BUG-002",
+      "severity": "Low",
+      "priority": "Medium",
+      "reproduction": "Navigate to Timetable on slow 3G.",
+      "expected": "Skeleton loader displays immediately.",
+      "actual": "Blank white screen for 1.2s before skeleton renders.",
+      "status": "Resolved"
+    }
+  ]
+}

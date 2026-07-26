@@ -1,0 +1,45 @@
+{
+  "title": "Platform Event Bus & Service Health",
+  "timezone": "browser",
+  "panels": [
+    {
+      "title": "Service Health Availability",
+      "type": "stat",
+      "targets": [
+        { "expr": "sum(rate(http_requests_total{path='/api/v1/health', status=~'2..'}[1m])) / sum(rate(http_requests_total{path='/api/v1/health'}[1m]))" }
+      ],
+      "thresholds": { "mode": "absolute", "steps": [ { "color": "red", "value": null }, { "color": "green", "value": 0.999 } ] }
+    },
+    {
+      "title": "Events Published vs Consumed (Throughput)",
+      "type": "timeseries",
+      "targets": [
+        { "expr": "sum(rate(events_published_total[1m])) by (topic)", "legendFormat": "Published - {{topic}}" },
+        { "expr": "sum(rate(events_consumed_total[1m])) by (topic)", "legendFormat": "Consumed - {{topic}}" }
+      ]
+    },
+    {
+      "title": "Outbox Queue Depth (Publish Lag)",
+      "type": "timeseries",
+      "targets": [ { "expr": "outbox_queue_depth", "legendFormat": "{{instance}}" } ]
+    },
+    {
+      "title": "CQRS Projection Lag (Seconds)",
+      "type": "timeseries",
+      "targets": [ { "expr": "time() - projection_last_updated_timestamp_seconds", "legendFormat": "{{metric_name}}" } ],
+      "thresholds": { "mode": "absolute", "steps": [ { "color": "green", "value": null }, { "color": "red", "value": 300 } ] }
+    },
+    {
+      "title": "Dead Letter Queue Counts",
+      "type": "barchart",
+      "targets": [ { "expr": "dead_letter_queue_count", "legendFormat": "{{instance}}" } ],
+      "thresholds": { "mode": "absolute", "steps": [ { "color": "green", "value": null }, { "color": "red", "value": 1 } ] }
+    },
+    {
+      "title": "P99 API Latency",
+      "type": "timeseries",
+      "targets": [ { "expr": "histogram_quantile(0.99, sum(rate(http_request_duration_seconds_bucket[5m])) by (le, path))", "legendFormat": "{{path}}" } ]
+    }
+  ],
+  "schemaVersion": 38
+}

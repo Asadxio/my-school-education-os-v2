@@ -1,0 +1,56 @@
+{{- if .Values.observability.jaeger.enabled }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: jaeger
+  namespace: {{ .Values.observability.namespace | default "monitoring" }}
+  labels:
+    app: jaeger
+spec:
+  replicas: {{ .Values.observability.jaeger.replicas }}
+  selector:
+    matchLabels:
+      app: jaeger
+  template:
+    metadata:
+      labels:
+        app: jaeger
+    spec:
+      containers:
+        - name: jaeger
+          image: {{ .Values.observability.jaeger.image }}
+          ports:
+            - containerPort: {{ .Values.observability.jaeger.port }}
+            - containerPort: 14268
+            - containerPort: 14250
+            - containerPort: 4317
+            - containerPort: 4318
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: jaeger
+  namespace: {{ .Values.observability.namespace | default "monitoring" }}
+  labels:
+    app: jaeger
+spec:
+  type: {{ .Values.observability.jaeger.serviceType }}
+  ports:
+    - name: ui
+      port: {{ .Values.observability.jaeger.port }}
+      targetPort: {{ .Values.observability.jaeger.port }}
+    - name: collector-http
+      port: 14268
+      targetPort: 14268
+    - name: collector-grpc
+      port: 14250
+      targetPort: 14250
+    - name: otlp-grpc
+      port: 4317
+      targetPort: 4317
+    - name: otlp-http
+      port: 4318
+      targetPort: 4318
+  selector:
+    app: jaeger
+{{- end }}

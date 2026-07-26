@@ -1,0 +1,41 @@
+{{- range $serviceName, $serviceConfig := .Values.services }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $.Release.Name }}-{{ $serviceName }}
+  labels:
+    app.kubernetes.io/name: {{ $serviceName }}
+    app.kubernetes.io/instance: {{ $.Release.Name }}
+spec:
+  replicas: {{ $serviceConfig.replicaCount }}
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: {{ $serviceName }}
+      app.kubernetes.io/instance: {{ $.Release.Name }}
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: {{ $serviceName }}
+        app.kubernetes.io/instance: {{ $.Release.Name }}
+    spec:
+      containers:
+        - name: {{ $serviceName }}
+          image: "{{ $serviceConfig.image.repository }}:{{ $serviceConfig.image.tag }}"
+          imagePullPolicy: {{ $serviceConfig.image.pullPolicy | default "IfNotPresent" }}
+          env:
+            - name: DATABASE_URL
+              value: "postgresql://{{ $.Values.postgresql.auth.username }}:{{ $.Values.postgresql.auth.password }}@{{ $.Release.Name }}-postgresql:5432/{{ $.Values.postgresql.auth.database }}"
+            - name: KAFKA_BROKERS
+              value: "{{ $.Release.Name }}-kafka:9092"
+          {{- if $serviceConfig.service }}
+          ports:
+            - name: http
+              containerPort: {{ $serviceConfig.service.port }}
+              protocol: TCP
+          {{- end }}
+          {{- if $serviceConfig.resources }}
+          resources:
+            {{- toYaml $serviceConfig.resources | nindent 12 }}
+          {{- end }}
+{{- end }}

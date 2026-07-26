@@ -1,0 +1,2 @@
+Method,Name,Error,Occurrences,First Seen,Last Seen
+POST,POST /api/v1/attendance/records,HTTPError('400 Client Error: Bad Request for url: POST /api/v1/attendance/records'),1,2026-07-24T19:57:19Z,2026-07-24T19:57:19Z

@@ -1,0 +1,17 @@
+{
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "title": "BookReturned",
+    "type": "object",
+    "properties": {
+        "checkout_id": {
+            "type": "string"
+        },
+        "book_id": {
+            "type": "string"
+        },
+        "student_id": {
+            "type": "string"
+        }
+    },
+    "required": ["checkout_id", "book_id", "student_id"]
+}

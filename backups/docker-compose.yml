@@ -1,0 +1,201 @@
+version: '3.8'
+services:
+  postgres:
+    image: postgres:15
+    environment:
+      POSTGRES_USER: core
+      POSTGRES_PASSWORD: corepassword
+      POSTGRES_DB: core_db
+    ports:
+      - "5432:5432"
+
+  zookeeper:
+    image: confluentinc/cp-zookeeper:7.5.0
+    environment:
+      ZOOKEEPER_CLIENT_PORT: 2181
+      ZOOKEEPER_TICK_TIME: 2000
+
+  kafka:
+    image: confluentinc/cp-kafka:7.5.0
+    depends_on:
+      - zookeeper
+    ports:
+      - "9092:9092"
+    environment:
+      KAFKA_BROKER_ID: 1
+      KAFKA_ZOOKEEPER_CONNECT: 'zookeeper:2181'
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:29092,PLAINTEXT_HOST://localhost:9092
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+
+  kafka-ui:
+    image: provectuslabs/kafka-ui:latest
+    depends_on:
+      - kafka
+    ports:
+      - "8080:8080"
+    environment:
+      KAFKA_CLUSTERS_0_NAME: local
+      KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: kafka:29092
+
+  redis:
+    image: redis:7
+    ports:
+      - "6379:6379"
+
+  minio:
+    image: minio/minio
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    environment:
+      MINIO_ROOT_USER: admin
+      MINIO_ROOT_PASSWORD: password
+    command: server /data --console-address ":9001"
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:21.0.1
+    environment:
+      KEYCLOAK_ADMIN: admin
+      KEYCLOAK_ADMIN_PASSWORD: admin
+    command: start-dev
+    ports:
+      - "8081:8080"
+
+  jaeger:
+    image: jaegertracing/all-in-one:latest
+    ports:
+      - "16686:16686"
+      - "4317:4317"
+
+  prometheus:
+    image: prom/prometheus:latest
+    ports:
+      - "9090:9090"
+
+  grafana:
+    image: grafana/grafana:latest
+    ports:
+      - "3000:3000"
+    environment:
+      - GF_SECURITY_ADMIN_PASSWORD=admin
+
+  loki:
+    image: grafana/loki:2.8.0
+    ports:
+      - "3100:3100"
+    command: -config.file=/etc/loki/local-config.yaml
+
+  # -------------------------------------
+  # PLATFORM SERVICES
+  # -------------------------------------
+  
+  api_gateway:
+    image: nginx:latest
+    ports:
+      - "80:80"
+    volumes:
+      - ./config/nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+    depends_on:
+      - graphql_gateway
+      - academics
+      - library
+      - hr
+      - attendance
+      - admissions
+      - finance
+      - crm
+
+  graphql_gateway:
+    build: 
+      context: .
+      dockerfile: Dockerfile
+    command: ["uvicorn", "src.graphql_gateway.main:app", "--host", "0.0.0.0", "--port", "8080"]
+    environment:
+      - DATABASE_URL=postgresql://core:corepassword@postgres:5432/core_db
+      - KAFKA_BROKERS=kafka:29092
+    depends_on:
+      - postgres
+
+  academics:
+    build: .
+    command: ["uvicorn", "src.domain.academics.main:app", "--host", "0.0.0.0", "--port", "8001"]
+    environment:
+      - DATABASE_URL=postgresql://core:corepassword@postgres:5432/core_db
+      - KAFKA_BROKERS=kafka:29092
+    depends_on:
+      - postgres
+
+  library:
+    build: .
+    command: ["uvicorn", "src.domain.library.main:app", "--host", "0.0.0.0", "--port", "8014"]
+    environment:
+      - DATABASE_URL=postgresql://core:corepassword@postgres:5432/core_db
+      - KAFKA_BROKERS=kafka:29092
+    depends_on:
+      - postgres
+
+  hr:
+    build: .
+    command: ["uvicorn", "src.domain.hr.main:app", "--host", "0.0.0.0", "--port", "8015"]
+    environment:
+      - DATABASE_URL=postgresql://core:corepassword@postgres:5432/core_db
+      - KAFKA_BROKERS=kafka:29092
+    depends_on:
+      - postgres
+
+  attendance:
+    build: .
+    command: ["uvicorn", "src.domain.attendance.main:app", "--host", "0.0.0.0", "--port", "8004"]
+    environment:
+      - DATABASE_URL=postgresql://core:corepassword@postgres:5432/core_db
+      - KAFKA_BROKERS=kafka:29092
+    depends_on:
+      - postgres
+
+  admissions:
+    build: .
+    command: ["uvicorn", "src.domain.admissions.main:app", "--host", "0.0.0.0", "--port", "8005"]
+    environment:
+      - DATABASE_URL=postgresql://core:corepassword@postgres:5432/core_db
+      - KAFKA_BROKERS=kafka:29092
+    depends_on:
+      - postgres
+
+  finance:
+    build: .
+    command: ["uvicorn", "src.domain.finance.main:app", "--host", "0.0.0.0", "--port", "8006"]
+    environment:
+      - DATABASE_URL=postgresql://core:corepassword@postgres:5432/core_db
+      - KAFKA_BROKERS=kafka:29092
+    depends_on:
+      - postgres
+
+  crm:
+    build: .
+    command: ["uvicorn", "src.domain.crm.main:app", "--host", "0.0.0.0", "--port", "8007"]
+    environment:
+      - DATABASE_URL=postgresql://core:corepassword@postgres:5432/core_db
+      - KAFKA_BROKERS=kafka:29092
+    depends_on:
+      - postgres
+
+  outbox_worker:
+    build: .
+    command: ["python", "-m", "src.shared.events.outbox_worker"]
+    environment:
+      - DATABASE_URL=postgresql://core:corepassword@postgres:5432/core_db
+      - KAFKA_BROKERS=kafka:29092
+    depends_on:
+      - postgres
+      - kafka
+
+  consumer_worker:
+    build: .
+    command: ["python", "-m", "src.shared.events.consumer_worker"]
+    environment:
+      - DATABASE_URL=postgresql://core:corepassword@postgres:5432/core_db
+      - KAFKA_BROKERS=kafka:29092
+    depends_on:
+      - postgres
+      - kafka

@@ -1,0 +1,16 @@
+{
+  "title": "LeadAssigned",
+  "type": "object",
+  "properties": {
+    "lead_id": {
+      "type": "string"
+    },
+    "assigned_to": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "lead_id",
+    "assigned_to"
+  ]
+}

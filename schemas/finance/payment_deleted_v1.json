@@ -1,0 +1,11 @@
+{
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "title": "PaymentDeleted",
+    "type": "object",
+    "properties": {
+        "payment_id": {
+            "type": "string"
+        }
+    },
+    "required": ["payment_id"]
+}

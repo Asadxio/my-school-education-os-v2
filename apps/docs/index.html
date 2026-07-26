@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Documentation Portal — My School Education OS</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <!-- Topbar -->
+  <header>
+    <div class="topbar-container">
+      <div class="brand">
+        <span class="logo-icon">📚</span>
+        <span class="logo-text">MySchool OS <span class="sub">Docs</span></span>
+      </div>
+      <div class="search-box">
+        <input type="text" placeholder="Search documentation..." id="search-input" onkeyup="searchDocs()">
+      </div>
+      <div class="nav-links">
+        <a href="https://myschool-education-os-prod.netlify.app" target="_blank">Marketing Site</a>
+        <a href="https://status.myschool-education-os-prod.netlify.app" target="_blank">Status Page</a>
+      </div>
+    </div>
+  </header>
+
+  <!-- Docs Layout -->
+  <div class="docs-wrapper">
+    <!-- Sidebar -->
+    <aside class="sidebar">
+      <div class="sidebar-section">
+        <h4>Getting Started</h4>
+        <a href="#intro" class="nav-link active">Introduction</a>
+        <a href="#requirements" class="nav-link">System Requirements</a>
+        <a href="#quickstart" class="nav-link">Quickstart</a>
+      </div>
+      <div class="sidebar-section">
+        <h4>Architecture</h4>
+        <a href="#arch-overview" class="nav-link">Overview & Microservices</a>
+        <a href="#outbox-pattern" class="nav-link">Event-Driven Outbox</a>
+        <a href="#tenancy" class="nav-link">Multi-Tenancy Isolation</a>
+      </div>
+      <div class="sidebar-section">
+        <h4>Database & Migrations</h4>
+        <a href="#database" class="nav-link">PostgreSQL Schema</a>
+        <a href="#alembic" class="nav-link">Alembic Migrations</a>
+      </div>
+      <div class="sidebar-section">
+        <h4>API Documentation</h4>
+        <a href="#api" class="nav-link">REST Endpoints</a>
+        <a href="#graphql" class="nav-link">GraphQL Gateway</a>
+      </div>
+    </aside>
+
+    <!-- Main Content -->
+    <main class="content">
+      <!-- Intro -->
+      <section id="intro" class="doc-section active">
+        <h1>Introduction</h1>
+        <p class="subtitle">Welcome to the My School Education OS Developer and Operations portal.</p>
+        <p>My School Education OS is a state-of-the-art, AI-first enterprise SaaS ERP designed for modern K-12 school systems and educational districts. It unifies academics, admissions, finance, LMS, student logs, and staff management into a single modular architecture.</p>
+        <div class="note info">
+          <strong>Key Architectural Focus:</strong> The platform features asynchronous processing, event outboxing for reliability, Keycloak-based OpenID Connect security, and strict data isolation across tenancies.
+        </div>
+      </section>
+
+      <!-- System Requirements -->
+      <section id="requirements" class="doc-section">
+        <h1>System Requirements</h1>
+        <p>Ensure your production environment meets the following specifications:</p>
+        <table>
+          <thead>
+            <tr>
+              <th>Component</th>
+              <th>Minimum Requirements</th>
+              <th>Recommended Production specs</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Container Nodes</td>
+              <td>2 vCPU, 4 GB RAM</td>
+              <td>8 vCPU, 32 GB RAM (Cluster)</td>
+            </tr>
+            <tr>
+              <td>Database (PostgreSQL)</td>
+              <td>PostgreSQL 15+ (Single instance)</td>
+              <td>HA replica cluster with PG-Backrest</td>
+            </tr>
+            <tr>
+              <td>Cache & Broker</td>
+              <td>Redis 7.0+, ZooKeeper + Kafka</td>
+              <td>Cluster deployment (3 nodes)</td>
+            </tr>
+            <tr>
+              <td>Docker / K8s</td>
+              <td>Docker Engine 24.0+</td>
+              <td>Kubernetes 1.28+ (managed EKS/GKE)</td>
+            </tr>
+          </tbody>
+        </table>
+      </section>
+
+      <!-- Quickstart -->
+      <section id="quickstart" class="doc-section">
+        <h1>Quickstart Guide</h1>
+        <p>Follow these steps to launch the complete local environment:</p>
+        <pre><code># 1. Clone the repository
+git clone https://github.com/silly-volta/enterprise-os.git
+cd enterprise-os
+
+# 2. Run the bootstrap setup script
+./scripts/bootstrap.ps1  # Windows PowerShell
+# OR
+./scripts/bootstrap.sh   # Linux / macOS
+
+# 3. Start local development environment
+make dev</code></pre>
+      </section>
+
+      <!-- Architecture Overview -->
+      <section id="arch-overview" class="doc-section">
+        <h1>Microservices Architecture</h1>
+        <p>The backend is divided into specialized, decoupled domains communicating asynchronously via Kafka event brokers:</p>
+        <ul>
+          <li><strong>academics:</strong> Courses, class groups, timetables, and grading logic.</li>
+          <li><strong>admissions:</strong> Admissions pipelines, applicant documentation, and screening.</li>
+          <li><strong>finance:</strong> Customized fee mapping, invoices, ledgers, and transactions.</li>
+          <li><strong>crm:</strong> Leads management, marketing campaigns, and parent communications.</li>
+          <li><strong>library & LMS:</strong> E-book catalogs, loans tracking, assignment submission boards.</li>
+        </ul>
+      </section>
+
+      <!-- Outbox Pattern -->
+      <section id="outbox-pattern" class="doc-section">
+        <h1>Transactional Outbox Pattern</h1>
+        <p>To ensure transactional integrity and prevent distributed data inconsistencies (e.g. creating a course without announcing it to LMS), we utilize the **Transactional Outbox Pattern**:</p>
+        <ol>
+          <li>All business operations occur inside a database transaction.</li>
+          <li>Along with modifying domain tables, the event payload is inserted into the <code>outbox_messages</code> table.</li>
+          <li>The transaction is committed atomically.</li>
+          <li>A separate async worker reads the outbox, publishes the message to Kafka, and marks the outbox message as dispatched.</li>
+        </ol>
+      </section>
+
+      <!-- Multi-Tenancy Isolation -->
+      <section id="tenancy" class="doc-section">
+        <h1>Multi-Tenancy Isolation</h1>
+        <p>My School Education OS uses a shared database, isolated schema approach. Tenancy boundaries are strictly enforced:</p>
+        <ul>
+          <li>Every request to the APIs must include an <code>X-Tenant-Id</code> header.</li>
+          <li>Database queries run inside repository handlers that automatically append <code>WHERE tenant_id = :tenant_id</code> to every select, update, and delete statement.</li>
+          <li>Cross-tenant reads are prevented at the database driver abstraction level.</li>
+        </ul>
+      </section>
+
+      <!-- Database -->
+      <section id="database" class="doc-section">
+        <h1>PostgreSQL Schema</h1>
+        <p>The core schema relies on PostgreSQL with relations defined in SQLAlchemy models. The schema is normalized into primary tables:</p>
+        <ul>
+          <li><code>academics_courses</code></li>
+          <li><code>admissions_applicants</code></li>
+          <li><code>attendance_records</code></li>
+          <li><code>crm_leads</code></li>
+          <li><code>finance_invoices</code></li>
+          <li><code>hr_employees</code></li>
+          <li><code>library_books</code></li>
+        </ul>
+      </section>
+
+      <!-- Alembic -->
+      <section id="alembic" class="doc-section">
+        <h1>Alembic Migrations</h1>
+        <p>Schema changes are versioned using Alembic. Apply migrations to target environment databases using the following command:</p>
+        <pre><code># Upgrade database to latest schema version
+DATABASE_URL=postgresql://user:pass@host:5432/db alembic upgrade head
+
+# Rollback last migration step
+alembic downgrade -1</code></pre>
+      </section>
+
+      <!-- API Documentation -->
+      <section id="api" class="doc-section">
+        <h1>REST API Endpoints</h1>
+        <p>The system exposes RESTful HTTP JSON APIs for CRUD operations. Here are the core endpoint mappings:</p>
+        <table>
+          <thead>
+            <tr>
+              <th>Method</th>
+              <th>Endpoint</th>
+              <th>Access Role</th>
+              <th>Description</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>POST</code></td>
+              <td><code>/api/v1/admissions/applicants</code></td>
+              <td><code>admissions_officer</code></td>
+              <td>Create new student application profile</td>
+            </tr>
+            <tr>
+              <td><code>GET</code></td>
+              <td><code>/api/v1/academics/courses</code></td>
+              <td><code>student, instructor</code></td>
+              <td>List all available course modules</td>
+            </tr>
+            <tr>
+              <td><code>POST</code></td>
+              <td><code>/api/v1/finance/invoices</code></td>
+              <td><code>admin</code></td>
+              <td>Generate custom student fee invoices</td>
+            </tr>
+          </tbody>
+        </table>
+      </section>
+
+      <!-- GraphQL -->
+      <section id="graphql" class="doc-section">
+        <h1>GraphQL Gateway</h1>
+        <p>For unified client queries (e.g. loading a full student profile containing their attendance, grades, and fee logs in one request), we run a **GraphQL Gateway** that federates queries downstream to the individual REST microservices.</p>
+        <pre><code># Example Query to GraphQL Gateway (Port 8080)
+query GetStudentDetails($id: ID!) {
+  student(id: $id) {
+    name
+    email
+    admissions { status }
+    attendance { activeDays }
+  }
+}</code></pre>
+      </section>
+    </main>
+  </div>
+</body>
+</html>

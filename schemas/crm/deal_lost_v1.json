@@ -1,0 +1,16 @@
+{
+  "title": "DealLost",
+  "type": "object",
+  "properties": {
+    "opportunity_id": {
+      "type": "string"
+    },
+    "reason": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "opportunity_id",
+    "reason"
+  ]
+}

@@ -1,0 +1,11 @@
+{
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "title": "EnquiryCreated",
+    "type": "object",
+    "properties": {
+        "enquiry_id": { "type": "string" },
+        "lead_id":    { "type": "string" },
+        "message":    { "type": "string" }
+    },
+    "required": ["enquiry_id", "lead_id"]
+}

@@ -1,0 +1,16 @@
+{
+  "title": "ChecklistCompleted",
+  "type": "object",
+  "properties": {
+    "checklist_id": {
+      "type": "string"
+    },
+    "tenant_id": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "checklist_id",
+    "tenant_id"
+  ]
+}

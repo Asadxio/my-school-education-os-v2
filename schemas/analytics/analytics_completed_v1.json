@@ -1,0 +1,14 @@
+{
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "title": "AnalyticsCompleted",
+    "type": "object",
+    "properties": {
+        "metric_name": {
+            "type": "string"
+        },
+        "new_value": {
+            "type": "integer"
+        }
+    },
+    "required": ["metric_name", "new_value"]
+}

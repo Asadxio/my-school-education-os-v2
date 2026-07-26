@@ -1,0 +1,318 @@
+/* Premium Dark Status Page Styling */
+:root {
+  --bg-color: #030712;
+  --panel-bg: #0b0f19;
+  --panel-border: rgba(255, 255, 255, 0.06);
+  --text-primary: #f9fafb;
+  --text-secondary: #9ca3af;
+  --status-green: #10b981;
+  --status-green-glow: rgba(16, 185, 129, 0.15);
+  --status-yellow: #f59e0b;
+  --status-red: #ef4444;
+  --font-body: 'Inter', sans-serif;
+  --font-title: 'Outfit', sans-serif;
+  --transition-smooth: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  background-color: var(--bg-color);
+  color: var(--text-primary);
+  font-family: var(--font-body);
+  line-height: 1.6;
+  padding: 2rem 0;
+}
+
+.status-container {
+  max-width: 800px;
+  margin: 0 auto;
+  padding: 0 1.5rem;
+}
+
+/* Header */
+.status-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 2.5rem;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.logo-icon {
+  font-size: 1.6rem;
+}
+
+.logo-text {
+  font-family: var(--font-title);
+  font-size: 1.35rem;
+  font-weight: 800;
+}
+
+.logo-text .badge {
+  font-size: 0.75rem;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid var(--panel-border);
+  padding: 0.15rem 0.5rem;
+  border-radius: 9999px;
+  margin-left: 0.4rem;
+  color: var(--text-secondary);
+}
+
+.header-links a {
+  color: var(--text-secondary);
+  text-decoration: none;
+  font-size: 0.9rem;
+  font-weight: 500;
+  margin-left: 1.5rem;
+  transition: var(--transition-smooth);
+}
+
+.header-links a:hover {
+  color: var(--text-primary);
+}
+
+/* Banner */
+.status-banner {
+  background: var(--panel-bg);
+  border: 1px solid var(--panel-border);
+  border-radius: 12px;
+  padding: 2rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  position: relative;
+  overflow: hidden;
+  margin-bottom: 2.5rem;
+}
+
+.status-banner::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 4px;
+}
+
+.status-banner.operational::before {
+  background: var(--status-green);
+  box-shadow: 0 4px 12px var(--status-green-glow);
+}
+
+.pulse-indicator {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--status-green);
+  box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.7);
+  animation: pulse 1.8s infinite;
+  margin-bottom: 1rem;
+}
+
+@keyframes pulse {
+  0% {
+    transform: scale(0.95);
+    box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.7);
+  }
+  70% {
+    transform: scale(1);
+    box-shadow: 0 0 0 8px rgba(16, 185, 129, 0);
+  }
+  100% {
+    transform: scale(0.95);
+    box-shadow: 0 0 0 0 rgba(16, 185, 129, 0);
+  }
+}
+
+.status-banner h2 {
+  font-family: var(--font-title);
+  font-size: 1.8rem;
+  margin-bottom: 0.4rem;
+}
+
+.status-banner p {
+  color: var(--text-secondary);
+  font-size: 0.95rem;
+}
+
+/* Services Panel */
+.services-panel {
+  background: var(--panel-bg);
+  border: 1px solid var(--panel-border);
+  border-radius: 12px;
+  padding: 2rem;
+  margin-bottom: 2.5rem;
+}
+
+.services-panel h3, .incidents-panel h3 {
+  font-family: var(--font-title);
+  font-size: 1.25rem;
+  font-weight: 700;
+  margin-bottom: 1.5rem;
+  border-bottom: 1px solid var(--panel-border);
+  padding-bottom: 0.6rem;
+}
+
+.service-item {
+  margin-bottom: 2rem;
+}
+
+.service-item:last-child {
+  margin-bottom: 0;
+}
+
+.service-meta {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 0.6rem;
+}
+
+.service-name {
+  font-weight: 600;
+  font-size: 0.95rem;
+}
+
+.service-status {
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.service-status.operational {
+  color: var(--status-green);
+}
+
+/* Uptime Graph */
+.uptime-graph {
+  display: grid;
+  grid-template-columns: repeat(30, 1fr);
+  gap: 3px;
+  height: 28px;
+}
+
+.uptime-bar {
+  background: var(--status-green);
+  border-radius: 3px;
+  opacity: 0.85;
+  transition: var(--transition-smooth);
+  cursor: pointer;
+  position: relative;
+}
+
+.uptime-bar:hover {
+  opacity: 1;
+  transform: scaleY(1.1);
+}
+
+.uptime-bar.outage {
+  background: var(--status-red);
+}
+
+.uptime-bar.warning {
+  background: var(--status-yellow);
+}
+
+.graph-legend {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.7rem;
+  color: var(--text-secondary);
+  margin-top: 0.4rem;
+}
+
+/* Incidents Panel */
+.incidents-panel {
+  background: var(--panel-bg);
+  border: 1px solid var(--panel-border);
+  border-radius: 12px;
+  padding: 2rem;
+  margin-bottom: 2.5rem;
+}
+
+.incident-day {
+  border-bottom: 1px solid var(--panel-border);
+  padding: 1.5rem 0;
+}
+
+.incident-day:first-child {
+  padding-top: 0;
+}
+
+.incident-day:last-child {
+  border-bottom: none;
+  padding-bottom: 0;
+}
+
+.incident-date {
+  font-family: var(--font-title);
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  margin-bottom: 1rem;
+}
+
+.incident-no-events {
+  font-size: 0.9rem;
+  color: var(--text-secondary);
+}
+
+.incident-event {
+  background: rgba(255,255,255,0.01);
+  border: 1px solid var(--panel-border);
+  border-radius: 8px;
+  padding: 1.2rem;
+}
+
+.incident-event .badge {
+  display: inline-block;
+  font-size: 0.7rem;
+  font-weight: 700;
+  background: var(--status-green-glow);
+  color: var(--status-green);
+  border: 1px solid rgba(16, 185, 129, 0.3);
+  padding: 0.15rem 0.5rem;
+  border-radius: 4px;
+  text-transform: uppercase;
+  margin-bottom: 0.6rem;
+}
+
+.incident-event strong {
+  display: block;
+  font-size: 1.05rem;
+  margin-bottom: 0.5rem;
+}
+
+.incident-desc {
+  font-size: 0.9rem;
+  color: var(--text-secondary);
+  margin-bottom: 0.8rem;
+}
+
+.incident-time {
+  font-size: 0.75rem;
+  color: var(--text-secondary);
+  font-family: monospace;
+}
+
+/* Footer */
+.status-footer {
+  text-align: center;
+  padding: 1rem 0;
+}
+
+.status-footer p {
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+}

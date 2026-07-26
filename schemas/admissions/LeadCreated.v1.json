@@ -1,0 +1,24 @@
+{
+  "$id": "https://silly-volta.edu/schemas/admissions/LeadCreated.v1.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "LeadCreated",
+  "type": "object",
+  "properties": {
+    "lead_id": {
+      "type": "string"
+    },
+    "first_name": {
+      "type": "string"
+    },
+    "last_name": {
+      "type": "string"
+    },
+    "email": {
+      "type": "string"
+    },
+    "source": {
+      "type": "string"
+    }
+  },
+  "required": ["lead_id", "first_name", "last_name", "email"]
+}

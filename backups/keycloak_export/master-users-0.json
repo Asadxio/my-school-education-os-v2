@@ -1,0 +1,26 @@
+{
+  "realm" : "master",
+  "users" : [ {
+    "id" : "95550479-1bd6-48b6-b092-7c2a2dfdfdb2",
+    "createdTimestamp" : 1784304549411,
+    "username" : "admin",
+    "enabled" : true,
+    "totp" : false,
+    "emailVerified" : false,
+    "credentials" : [ {
+      "id" : "56b05cea-4404-42df-a455-7fab6b1ec3d9",
+      "type" : "password",
+      "createdDate" : 1784304549828,
+      "secretData" : "{\"value\":\"L9CUuS5SexXTKBA056x4moR8bnQm3yUb2DQvcOllnYs=\",\"salt\":\"Vv+UMPvBTGVJ2iGvfygv7Q==\",\"additionalParameters\":{}}",
+      "credentialData" : "{\"hashIterations\":27500,\"algorithm\":\"pbkdf2-sha256\",\"additionalParameters\":{}}"
+    } ],
+    "disableableCredentialTypes" : [ ],
+    "requiredActions" : [ ],
+    "realmRoles" : [ "default-roles-master", "admin" ],
+    "clientRoles" : {
+      "my-school-os-realm" : [ "view-clients", "view-events", "create-client", "manage-clients", "manage-identity-providers", "query-users", "manage-events", "query-realms", "manage-users", "view-realm", "view-users", "query-groups", "view-identity-providers", "manage-realm", "view-authorization", "query-clients", "manage-authorization" ]
+    },
+    "notBefore" : 0,
+    "groups" : [ ]
+  } ]
+}

@@ -1,0 +1,32 @@
+{
+  "expo": {
+    "name": "My School Education OS",
+    "slug": "myschool-mobile",
+    "version": "1.0.0",
+    "scheme": "myschool",
+    "userInterfaceStyle": "automatic",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.myschool.mobile"
+    },
+    "android": {
+      "package": "com.myschool.mobile",
+      "adaptiveIcon": {
+        "backgroundColor": "#0F172A"
+      }
+    },
+    "plugins": [
+      "expo-router",
+      "expo-font"
+    ],
+    "extra": {
+      "router": {
+        "origin": false
+      },
+      "eas": {
+        "projectId": "9a76b0b5-5d5a-4bb6-be7d-0aff4e8fba39"
+      }
+    },
+    "owner": "sumraftm"
+  }
+}

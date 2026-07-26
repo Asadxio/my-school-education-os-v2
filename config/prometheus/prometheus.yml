@@ -1,0 +1,27 @@
+global:
+  scrape_interval: 15s
+
+scrape_configs:
+  - job_name: 'prometheus'
+    static_configs:
+      - targets: ['localhost:9090']
+
+  - job_name: 'crm'
+    static_configs:
+      - targets: ['crm:8007']
+
+  - job_name: 'admissions'
+    static_configs:
+      - targets: ['admissions:8005']
+
+  - job_name: 'finance'
+    static_configs:
+      - targets: ['finance:8006']
+
+  - job_name: 'academics'
+    static_configs:
+      - targets: ['academics:8001']
+
+  - job_name: 'graphql_gateway'
+    static_configs:
+      - targets: ['graphql_gateway:8080']

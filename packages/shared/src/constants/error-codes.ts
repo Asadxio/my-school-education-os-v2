@@ -1,0 +1,24 @@
+/**
+ * Enterprise Error Code Catalog
+ */
+
+export const ERROR_CODES = {
+  // Authentication & Authorization
+  AUTH_001: 'AUTH_001_MISSING_TOKEN',
+  AUTH_002: 'AUTH_002_INVALID_TOKEN',
+  AUTH_003: 'AUTH_003_EXPIRED_TOKEN',
+  AUTH_004: 'AUTH_004_INSUFFICIENT_PERMISSIONS',
+
+  // Organization / Tenant
+  ORG_001: 'ORG_001_TENANT_NOT_FOUND',
+  ORG_002: 'ORG_002_TENANT_SUSPENDED',
+  ORG_003: 'ORG_003_TENANT_MISMATCH',
+
+  // System & Validation
+  SYSTEM_001: 'SYSTEM_001_INTERNAL_ERROR',
+  SYSTEM_002: 'SYSTEM_002_RATE_LIMIT_EXCEEDED',
+  SYSTEM_003: 'SYSTEM_003_SERVICE_UNAVAILABLE',
+  VAL_001: 'VAL_001_INVALID_SCHEMA',
+} as const;
+
+export type ErrorCode = typeof ERROR_CODES[keyof typeof ERROR_CODES];
