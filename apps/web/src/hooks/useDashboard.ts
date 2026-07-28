@@ -23,7 +23,7 @@ export function useRoleDashboard() {
     queryFn: async () => {
       const res = await dashboardApi.getRoleDashboard()
       if (!res.success) {
-        throw new Error(res.error?.message || "Failed to load role dashboard")
+        throw new Error(res.message || "Failed to load role dashboard")
       }
       return res.data
     },
