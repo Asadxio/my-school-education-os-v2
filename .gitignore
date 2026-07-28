@@ -10,9 +10,13 @@ dist/
 downloads/
 eggs/
 .eggs/
-lib/
-lib64/
-parts/
+# Python venv lib dirs (scoped to avoid matching src/lib/ in apps)
+/lib/
+/lib64/
+/parts/
+# Ensure frontend source lib directories are NEVER excluded
+!apps/*/src/lib/
+!apps/*/src/lib/**
 sdist/
 var/
 wheels/
