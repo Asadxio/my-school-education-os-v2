@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import { useAuth } from "../../../context/AuthContext"
 import {
   PageContainer,
   PageHeader,
@@ -18,7 +19,10 @@ import {
   Tabs,
   TabsList,
   TabsTrigger,
-  TabsContent
+  TabsContent,
+  KPICard,
+  EmptyState,
+  Skeleton
 } from "../../../components/ui"
 import { 
   PlusCircle, 
@@ -32,7 +36,8 @@ import {
   Contact, 
   Calendar,
   Building,
-  Heart
+  Heart,
+  Search, Bell, Book, Home, BookOpen, Compass
 } from "lucide-react"
 import { enterpriseFetch } from "../../../lib/api-client"
 
@@ -74,7 +79,290 @@ interface SearchResponse {
   has_more: boolean
 }
 
+function StudentSelfPortal({ userId }: { userId: string }) {
+  const [activeTab, setActiveTab] = React.useState("dashboard")
+  
+  // Data states
+  const [attendance, setAttendance] = React.useState<any[]>([])
+  const [assignments, setAssignments] = React.useState<any[]>([])
+  const [librarySearch, setLibrarySearch] = React.useState<any[]>([])
+  const [libraryClearance, setLibraryClearance] = React.useState<any>(null)
+  const [transportClearance, setTransportClearance] = React.useState<any>(null)
+  const [hostelHistory, setHostelHistory] = React.useState<any[]>([])
+  const [notifications, setNotifications] = React.useState<any[]>([])
+  const [profile, setProfile] = React.useState<any>(null)
+  const [guardians, setGuardians] = React.useState<any[]>([])
+  const [loading, setLoading] = React.useState(true)
+  const [error, setError] = React.useState<string | null>(null)
+  const [libQ, setLibQ] = React.useState("")
+  const [toast, setToast] = React.useState<{ message: string; type: "success" | "error" | "info" | "warning" } | null>(null)
+
+  const showToast = (message: string, type: "success" | "error" | "info" | "warning" = "info") => {
+    setToast({ message, type })
+    setTimeout(() => setToast(null), 4000)
+  }
+
+  const fetchPortalData = React.useCallback(async () => {
+    setLoading(true)
+    setError(null)
+    try {
+      const [
+        attRes,
+        assignRes,
+        libClearRes,
+        transRes,
+        hostelRes,
+        notifRes,
+        profRes,
+        guardRes
+      ] = await Promise.all([
+        enterpriseFetch<any>(`/api/v1/attendance/records?person_id=${userId}&person_type=STUDENT&limit=20&skip=0`),
+        enterpriseFetch<any>('/lms/assignments'),
+        enterpriseFetch<any>(`/api/v1/library/clearance/${userId}`),
+        enterpriseFetch<any>(`/api/v1/transport/clearance/${userId}`),
+        enterpriseFetch<any>(`/hostel/allocations/history/${userId}`),
+        enterpriseFetch<any>(`/api/v1/communication/notifications/${userId}`),
+        enterpriseFetch<any>(`/api/v1/students/${userId}`),
+        enterpriseFetch<any>(`/api/v1/students/${userId}/guardians`)
+      ])
+
+      setAttendance(attRes.data?.items || [])
+      setAssignments(assignRes.data || [])
+      setLibraryClearance(libClearRes.data)
+      setTransportClearance(transRes.data)
+      setHostelHistory(hostelRes.data || [])
+      setNotifications(notifRes.data || [])
+      setProfile(profRes.data)
+      setGuardians(guardRes.data || [])
+    } catch (e) {
+      setError("Failed to load portal data.")
+    } finally {
+      setLoading(false)
+    }
+  }, [userId])
+
+  React.useEffect(() => {
+    fetchPortalData()
+  }, [fetchPortalData])
+
+  const handleLibrarySearch = async () => {
+    const res = await enterpriseFetch<any>(`/api/v1/library/search?q=${libQ}&campus_id=default_campus`)
+    if (res.success) {
+      setLibrarySearch(res.data || [])
+    }
+  }
+
+  const handleMarkRead = async (id: string) => {
+    await enterpriseFetch(`/api/v1/communication/notifications/${id}/read`, { method: 'PATCH' })
+    setNotifications(prev => prev.map(n => n.id === id ? { ...n, is_read: true } : n))
+  }
+
+  if (loading) {
+    return (
+      <PageContainer>
+        <PageHeader title="Student Portal" description="Loading your details..." />
+        <div className="space-y-4">
+          <Skeleton className="h-8 w-full" />
+          <Skeleton className="h-32 w-full" />
+          <Skeleton className="h-32 w-full" />
+        </div>
+      </PageContainer>
+    )
+  }
+
+  if (error) {
+    return (
+      <PageContainer>
+         <PageHeader title="Student Portal" />
+         <Card className="p-8 text-center text-red-500">
+           {error}
+           <div className="mt-4">
+             <Button onClick={fetchPortalData}>Retry</Button>
+           </div>
+         </Card>
+      </PageContainer>
+    )
+  }
+
+  return (
+    <PageContainer>
+      <PageHeader title={`Welcome, ${profile?.first_name || 'Student'}`} description="Your personal student portal." />
+      
+      <Tabs defaultValue="dashboard">
+        <TabsList className="w-full flex justify-start border-b dark:border-slate-800 mb-4 rounded-none bg-transparent p-0 h-auto overflow-x-auto">
+          <TabsTrigger value="dashboard" className="rounded-none border-b-2 border-transparent px-4 py-2 text-sm font-medium text-slate-500 hover:text-slate-700 data-[state=active]:border-indigo-600 data-[state=active]:text-indigo-600 shadow-none">My Dashboard</TabsTrigger>
+          <TabsTrigger value="attendance" className="rounded-none border-b-2 border-transparent px-4 py-2 text-sm font-medium text-slate-500 hover:text-slate-700 data-[state=active]:border-indigo-600 data-[state=active]:text-indigo-600 shadow-none">My Attendance</TabsTrigger>
+          <TabsTrigger value="assignments" className="rounded-none border-b-2 border-transparent px-4 py-2 text-sm font-medium text-slate-500 hover:text-slate-700 data-[state=active]:border-indigo-600 data-[state=active]:text-indigo-600 shadow-none">Assignments</TabsTrigger>
+          <TabsTrigger value="library" className="rounded-none border-b-2 border-transparent px-4 py-2 text-sm font-medium text-slate-500 hover:text-slate-700 data-[state=active]:border-indigo-600 data-[state=active]:text-indigo-600 shadow-none">Library</TabsTrigger>
+          <TabsTrigger value="transport" className="rounded-none border-b-2 border-transparent px-4 py-2 text-sm font-medium text-slate-500 hover:text-slate-700 data-[state=active]:border-indigo-600 data-[state=active]:text-indigo-600 shadow-none">Transport</TabsTrigger>
+          <TabsTrigger value="hostel" className="rounded-none border-b-2 border-transparent px-4 py-2 text-sm font-medium text-slate-500 hover:text-slate-700 data-[state=active]:border-indigo-600 data-[state=active]:text-indigo-600 shadow-none">Hostel</TabsTrigger>
+          <TabsTrigger value="notifications" className="rounded-none border-b-2 border-transparent px-4 py-2 text-sm font-medium text-slate-500 hover:text-slate-700 data-[state=active]:border-indigo-600 data-[state=active]:text-indigo-600 shadow-none">Notifications</TabsTrigger>
+          <TabsTrigger value="profile" className="rounded-none border-b-2 border-transparent px-4 py-2 text-sm font-medium text-slate-500 hover:text-slate-700 data-[state=active]:border-indigo-600 data-[state=active]:text-indigo-600 shadow-none">My Profile</TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="dashboard" className="space-y-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+            <KPICard title="Attendance" value="92%" description="This Semester" trend={{ value: "+0%", isPositive: true }} />
+            <KPICard title="Pending Assignments" value={String(assignments.length)} description="Due Soon" trend={{ value: "0%", isPositive: true }} />
+            <KPICard title="Books Borrowed" value={String(libraryClearance?.borrowed_books?.length || 0)} description="Library" trend={{ value: "0%", isPositive: true }} />
+            <KPICard title="Upcoming Exams" value="2" description="Next 30 days" trend={{ value: "0%", isPositive: true }} />
+          </div>
+          <Card>
+             <CardContent className="p-4">
+               <h3 className="text-lg font-bold mb-2">Recent Notifications</h3>
+               {notifications.slice(0, 3).map(n => (
+                 <div key={n.id} className="p-2 border-b last:border-0">{n.message}</div>
+               ))}
+               {notifications.length === 0 && <EmptyState title="No notifications" description="You're all caught up." icon={Bell} />}
+             </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="attendance" className="space-y-4">
+           <DataTable 
+             columns={[
+               { header: "Date", accessor: (item: any) => new Date(item.date).toLocaleDateString() },
+               { header: "Status", accessor: (item: any) => <Badge variant={item.status === 'PRESENT' ? 'success' : 'destructive'}>{item.status}</Badge> }
+             ]}
+             data={attendance}
+             isLoading={loading}
+             totalCount={attendance.length}
+             pageSize={20}
+             currentPage={1}
+             onPageChange={() => {}}
+           />
+        </TabsContent>
+
+        <TabsContent value="assignments" className="space-y-4">
+          {assignments.length === 0 ? <EmptyState title="No Assignments" description="You have no pending assignments." icon={BookOpen} /> : (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {assignments.map(a => (
+                <Card key={a.id}>
+                  <CardContent className="p-4">
+                    <h4 className="font-bold">{a.title}</h4>
+                    <p className="text-sm text-slate-500 mb-2">{a.description}</p>
+                    <Badge>Due: {new Date(a.due_date).toLocaleDateString()}</Badge>
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+          )}
+        </TabsContent>
+
+        <TabsContent value="library" className="space-y-4">
+          <div className="flex gap-2 mb-4">
+            <Input value={libQ} onChange={(e) => setLibQ(e.target.value)} placeholder="Search library..." />
+            <Button onClick={handleLibrarySearch}>Search</Button>
+          </div>
+          {librarySearch.length > 0 && (
+             <Card className="mb-4">
+               <CardContent className="p-4 space-y-2">
+                 <h4 className="font-bold border-b pb-2">Search Results</h4>
+                 {librarySearch.map(b => <div key={b.id}>{b.title} - {b.author}</div>)}
+               </CardContent>
+             </Card>
+          )}
+          <Card>
+            <CardContent className="p-4">
+              <h4 className="font-bold mb-2">My Clearance Status</h4>
+              <p>Fines: ${libraryClearance?.fines || 0}</p>
+              <p>Borrowed Books: {libraryClearance?.borrowed_books?.length || 0}</p>
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="transport" className="space-y-4">
+          <Card>
+            <CardContent className="p-4">
+               <h4 className="font-bold mb-2">Transport Allocation</h4>
+               {transportClearance?.allocated ? (
+                 <>
+                   <p>Route: {transportClearance.route_name}</p>
+                   <p>Pickup Stop: {transportClearance.pickup_stop}</p>
+                   <p>Vehicle: {transportClearance.vehicle_number}</p>
+                 </>
+               ) : (
+                 <EmptyState title="No Transport" description="You are not allocated to any transport route." icon={Compass} />
+               )}
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="hostel" className="space-y-4">
+           {hostelHistory.length === 0 ? <EmptyState title="No Hostel" description="No hostel allocations found." icon={Home} /> : (
+             <DataTable 
+               columns={[
+                 { header: "Room", accessor: (item: any) => item.room_number },
+                 { header: "Start Date", accessor: (item: any) => new Date(item.start_date).toLocaleDateString() },
+                 { header: "End Date", accessor: (item: any) => item.end_date ? new Date(item.end_date).toLocaleDateString() : 'Current' }
+               ]}
+               data={hostelHistory}
+               isLoading={false}
+               totalCount={hostelHistory.length}
+               pageSize={20}
+               currentPage={1}
+               onPageChange={() => {}}
+             />
+           )}
+        </TabsContent>
+
+        <TabsContent value="notifications" className="space-y-4">
+          {notifications.length === 0 ? <EmptyState title="No notifications" description="You have no notifications." icon={Bell} /> : (
+            notifications.map(n => (
+              <Card key={n.id} className={n.is_read ? 'opacity-75' : ''}>
+                <CardContent className="p-4 flex justify-between items-center">
+                  <div>
+                    <h4 className="font-bold">{n.title}</h4>
+                    <p className="text-sm">{n.message}</p>
+                  </div>
+                  {!n.is_read && <Button size="sm" onClick={() => handleMarkRead(n.id)}>Mark Read</Button>}
+                </CardContent>
+              </Card>
+            ))
+          )}
+        </TabsContent>
+
+        <TabsContent value="profile" className="space-y-4">
+          <Card>
+            <CardContent className="p-4 space-y-2">
+              <h3 className="text-lg font-bold">Personal Info</h3>
+              <p><strong>Name:</strong> {profile?.first_name} {profile?.last_name}</p>
+              <p><strong>Roll No:</strong> {profile?.roll_number}</p>
+              <p><strong>Program:</strong> {profile?.program_name}</p>
+              <p><strong>Phone:</strong> {profile?.phone}</p>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardContent className="p-4 space-y-2">
+              <h3 className="text-lg font-bold">Guardians</h3>
+              {guardians.length === 0 ? <p className="text-sm text-slate-500">No guardians listed.</p> : (
+                guardians.map(g => (
+                  <div key={g.guardian_id} className="border-b pb-2 mb-2 last:border-0 last:mb-0 last:pb-0">
+                    <p>{g.first_name} {g.last_name} ({g.relationship})</p>
+                    <p className="text-sm text-slate-500">{g.phone} | {g.email}</p>
+                  </div>
+                ))
+              )}
+            </CardContent>
+          </Card>
+        </TabsContent>
+      </Tabs>
+      {toast && (
+        <div className="fixed bottom-4 right-4 z-50">
+          <Toast message={toast.message} type={toast.type} onClose={() => setToast(null)} />
+        </div>
+      )}
+    </PageContainer>
+  )
+}
+
 export default function StudentPage() {
+  const { user } = useAuth()
+  
+  if (user?.role === 'student' && user?.id) {
+    return <StudentSelfPortal userId={user.id} />
+  }
+
   const [data, setData] = React.useState<Student[]>([])
   const [totalCount, setTotalCount] = React.useState(0)
   const [searchQuery, setSearchQuery] = React.useState("")
