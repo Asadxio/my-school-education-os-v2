@@ -1,0 +1,21 @@
+# CODEOWNERS — My School Education OS
+# These owners will be automatically requested for review on PRs
+
+# Global owners
+* @Asadxio
+
+# Backend core
+/src/ @Asadxio
+/tests/ @Asadxio
+
+# Frontend
+/apps/web/ @Asadxio
+
+# Mobile
+/apps/mobile/ @Asadxio
+
+# Infrastructure & CI
+/.github/ @Asadxio
+/infra/ @Asadxio
+/k8s/ @Asadxio
+/docker-compose*.yml @Asadxio
