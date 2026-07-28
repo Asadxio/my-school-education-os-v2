@@ -128,7 +128,8 @@ services:
     - --port
     - '8080'
     environment:
-    - DATABASE_URL=postgresql://core:corepassword@postgres:5432/core_db
+    - DATABASE_URL=${DATABASE_URL:-postgresql://core:corepassword@postgres:5432/core_db}
+    - REDIS_URL=${REDIS_URL:-redis://redis:6379/0}
     - KAFKA_BROKERS=kafka:29092
     depends_on:
       alembic_migrator:
@@ -145,7 +146,8 @@ services:
     - --port
     - '8001'
     environment:
-    - DATABASE_URL=postgresql://core:corepassword@postgres:5432/core_db
+    - DATABASE_URL=${DATABASE_URL:-postgresql://core:corepassword@postgres:5432/core_db}
+    - REDIS_URL=${REDIS_URL:-redis://redis:6379/0}
     - KAFKA_BROKERS=kafka:29092
     depends_on:
       alembic_migrator:
@@ -162,7 +164,8 @@ services:
     - --port
     - '8014'
     environment:
-    - DATABASE_URL=postgresql://core:corepassword@postgres:5432/core_db
+    - DATABASE_URL=${DATABASE_URL:-postgresql://core:corepassword@postgres:5432/core_db}
+    - REDIS_URL=${REDIS_URL:-redis://redis:6379/0}
     - KAFKA_BROKERS=kafka:29092
     depends_on:
       alembic_migrator:
@@ -179,7 +182,8 @@ services:
     - --port
     - '8015'
     environment:
-    - DATABASE_URL=postgresql://core:corepassword@postgres:5432/core_db
+    - DATABASE_URL=${DATABASE_URL:-postgresql://core:corepassword@postgres:5432/core_db}
+    - REDIS_URL=${REDIS_URL:-redis://redis:6379/0}
     - KAFKA_BROKERS=kafka:29092
     depends_on:
       alembic_migrator:
@@ -196,7 +200,8 @@ services:
     - --port
     - '8004'
     environment:
-    - DATABASE_URL=postgresql://core:corepassword@postgres:5432/core_db
+    - DATABASE_URL=${DATABASE_URL:-postgresql://core:corepassword@postgres:5432/core_db}
+    - REDIS_URL=${REDIS_URL:-redis://redis:6379/0}
     - KAFKA_BROKERS=kafka:29092
     depends_on:
       alembic_migrator:
@@ -213,7 +218,8 @@ services:
     - --port
     - '8005'
     environment:
-    - DATABASE_URL=postgresql://core:corepassword@postgres:5432/core_db
+    - DATABASE_URL=${DATABASE_URL:-postgresql://core:corepassword@postgres:5432/core_db}
+    - REDIS_URL=${REDIS_URL:-redis://redis:6379/0}
     - KAFKA_BROKERS=kafka:29092
     depends_on:
       alembic_migrator:
@@ -230,7 +236,8 @@ services:
     - --port
     - '8006'
     environment:
-    - DATABASE_URL=postgresql://core:corepassword@postgres:5432/core_db
+    - DATABASE_URL=${DATABASE_URL:-postgresql://core:corepassword@postgres:5432/core_db}
+    - REDIS_URL=${REDIS_URL:-redis://redis:6379/0}
     - KAFKA_BROKERS=kafka:29092
     depends_on:
       alembic_migrator:
@@ -247,7 +254,8 @@ services:
     - --port
     - '8007'
     environment:
-    - DATABASE_URL=postgresql://core:corepassword@postgres:5432/core_db
+    - DATABASE_URL=${DATABASE_URL:-postgresql://core:corepassword@postgres:5432/core_db}
+    - REDIS_URL=${REDIS_URL:-redis://redis:6379/0}
     - KAFKA_BROKERS=kafka:29092
     depends_on:
       alembic_migrator:
@@ -259,7 +267,8 @@ services:
     - -m
     - src.shared.events.outbox_worker
     environment:
-    - DATABASE_URL=postgresql://core:corepassword@postgres:5432/core_db
+    - DATABASE_URL=${DATABASE_URL:-postgresql://core:corepassword@postgres:5432/core_db}
+    - REDIS_URL=${REDIS_URL:-redis://redis:6379/0}
     - KAFKA_BROKERS=kafka:29092
     depends_on:
       kafka:
@@ -273,7 +282,8 @@ services:
     - -m
     - src.shared.events.consumer_worker
     environment:
-    - DATABASE_URL=postgresql://core:corepassword@postgres:5432/core_db
+    - DATABASE_URL=${DATABASE_URL:-postgresql://core:corepassword@postgres:5432/core_db}
+    - REDIS_URL=${REDIS_URL:-redis://redis:6379/0}
     - KAFKA_BROKERS=kafka:29092
     depends_on:
       kafka:
@@ -289,7 +299,8 @@ services:
     - upgrade
     - head
     environment:
-    - DATABASE_URL=postgresql://core:corepassword@postgres:5432/core_db
+    - DATABASE_URL=${DATABASE_URL:-postgresql://core:corepassword@postgres:5432/core_db}
+    - REDIS_URL=${REDIS_URL:-redis://redis:6379/0}
     depends_on:
       postgres:
         condition: service_healthy
