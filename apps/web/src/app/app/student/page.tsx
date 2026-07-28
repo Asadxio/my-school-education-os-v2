@@ -359,9 +359,7 @@ function StudentSelfPortal({ userId }: { userId: string }) {
 export default function StudentPage() {
   const { user } = useAuth()
   
-  if (user?.role === 'student' && user?.id) {
-    return <StudentSelfPortal userId={user.id} />
-  }
+
 
   const [data, setData] = React.useState<Student[]>([])
   const [totalCount, setTotalCount] = React.useState(0)
@@ -431,6 +429,10 @@ export default function StudentPage() {
   React.useEffect(() => {
     fetchStudents()
   }, [fetchStudents])
+
+  if (user?.role === 'student' && user?.id) {
+    return <StudentSelfPortal userId={user.id} />
+  }
 
   const handleFilterChange = (name: string, value: string) => {
     if (name === "status") {
