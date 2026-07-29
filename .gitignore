@@ -105,3 +105,9 @@ tmp/
 logs/
 *.log
 .gemini/
+
+# Terraform
+.terraform/
+**/.terraform/
+infra/aws/terraform.tfstate*
+infra/aws/tfplan

@@ -65,10 +65,41 @@ class MobileOfflineManager {
     if (!this.onlineStatus || this.requestQueue.length === 0) {
       return 0;
     }
-    const count = this.requestQueue.length;
-    // Placeholder sync manager execution
-    this.clearQueue();
-    return count;
+    
+    let syncedCount = 0;
+    const failedQueue: QueuedRequest[] = [];
+    
+    for (const req of this.requestQueue) {
+      try {
+        const response = await fetch(req.url, {
+          method: req.method,
+          headers: {
+            'Content-Type': 'application/json',
+            'X-Tenant-ID': req.tenantId,
+            'X-Request-ID': req.id,
+          },
+          body: req.payload ? JSON.stringify(req.payload) : undefined,
+        });
+        
+        if (response.ok) {
+          syncedCount++;
+        } else {
+          // If server returns error, keep it for retry unless it's a client bad request (e.g. 400)
+          if (response.status >= 500 || response.status === 429) {
+            failedQueue.push(req);
+          } else {
+            // Drop client errors but count as processed
+            syncedCount++;
+          }
+        }
+      } catch (error) {
+        // Network error during replay, keep in queue
+        failedQueue.push(req);
+      }
+    }
+    
+    this.requestQueue = failedQueue;
+    return syncedCount;
   }
 }
 

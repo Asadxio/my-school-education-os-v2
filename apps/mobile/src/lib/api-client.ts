@@ -1,6 +1,7 @@
 import { ApiResponse, DEFAULT_TENANT_ID } from '../shared/index';
 import { ENV_CONFIG } from '../config/env';
 import { offlineManager } from './offline-manager';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 
 export interface MobileRequestOptions extends Omit<RequestInit, 'headers'> {
   headers?: Record<string, string>;
@@ -45,10 +46,21 @@ export async function mobileEnterpriseFetch<T = unknown>(
     });
   }
 
+  let authorizationHeader: string | undefined = undefined;
+  try {
+    const token = await AsyncStorage.getItem('userToken');
+    if (token) {
+      authorizationHeader = `Bearer ${token}`;
+    }
+  } catch (e) {
+    // Ignore storage errors
+  }
+
   const mergedHeaders: Record<string, string> = {
     'Content-Type': 'application/json',
     'X-Tenant-ID': tenantId,
     'X-Request-ID': requestId,
+    ...(authorizationHeader ? { 'Authorization': authorizationHeader } : {}),
     ...headers,
   };
 
