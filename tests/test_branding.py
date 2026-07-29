@@ -209,7 +209,8 @@ def test_custom_domains_verification(db_session):
         service.add_custom_domain("other_tenant", "portal.oakridge.edu")
 
     # Verify domain
-    verify_res = service.verify_custom_domain(tenant_id, dom_info["id"])
+    with patch("socket.getaddrinfo", return_value=[(2, 1, 6, '', ('127.0.0.1', 0))]):
+        verify_res = service.verify_custom_domain(tenant_id, dom_info["id"])
     assert verify_res["verification_status"] == "VERIFIED"
     assert verify_res["ssl_status"] == "ACTIVE"
 

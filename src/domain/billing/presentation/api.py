@@ -256,9 +256,29 @@ async def webhooks(
     """
     Handle verified payment webhooks, logging event and queuing for background workers.
     """
-    signature = request.headers.get("stripe-signature") or request.headers.get("x-razorpay-signature") or "mock_sig"
-    secret = "webhook_secret_key"
+    import os
     
+    signature = None
+    secret = None
+    
+    if provider == "stripe":
+        signature = request.headers.get("stripe-signature")
+        secret = os.environ.get("STRIPE_WEBHOOK_SECRET")
+    elif provider == "razorpay":
+        signature = request.headers.get("x-razorpay-signature")
+        secret = os.environ.get("RAZORPAY_KEY_SECRET")
+        
+    if os.environ.get("TESTING") == "1" or provider == "manual":
+        if not signature:
+            signature = request.headers.get("stripe-signature") or request.headers.get("x-razorpay-signature") or "mock_sig"
+        if not secret:
+            secret = "webhook_secret_key"
+            
+    if not signature:
+        raise HTTPException(status_code=400, detail="Missing webhook signature header.")
+    if not secret:
+        raise HTTPException(status_code=500, detail="Webhook configuration secret is missing on the server.")
+        
     raw_payload = await request.body()
     
     try:
