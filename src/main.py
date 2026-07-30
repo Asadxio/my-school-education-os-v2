@@ -45,6 +45,12 @@ from src.domain.billing.presentation.api import router as billing_router
 from src.domain.billing.presentation.super_admin_api import router as billing_admin_router
 from src.domain.super_admin.presentation.api import router as super_admin_api_router
 from src.domain.super_admin.presentation.branding_api import router as branding_api_router
+from src.domain.hr.presentation.api import router as hr_router
+from src.domain.crm.presentation.api import router as crm_router
+from src.domain.integrations.presentation.api import router as integrations_router, webhook_router
+from src.domain.ai.presentation.routes import router as ai_router
+from src.domain.auth.presentation.api import router as auth_router
+
 
 # ── Application ─────────────────────────────────────────────────────────────
 app = FastAPI(
@@ -54,6 +60,7 @@ app = FastAPI(
     docs_url="/docs" if os.getenv("ENVIRONMENT", "development") != "production" else None,
     redoc_url="/redoc" if os.getenv("ENVIRONMENT", "development") != "production" else None,
 )
+
 
 # ── Telemetry (must come before middleware) ─────────────────────────────────
 from src.shared.observability.telemetry import setup_telemetry
@@ -115,6 +122,14 @@ app.include_router(billing_router)
 app.include_router(billing_admin_router)
 app.include_router(super_admin_api_router)
 app.include_router(branding_api_router)
+app.include_router(hr_router)
+app.include_router(crm_router)
+app.include_router(integrations_router)
+app.include_router(webhook_router)
+app.include_router(ai_router)
+app.include_router(auth_router)
+
+
 
 
 # ── Health Endpoints ────────────────────────────────────────────────────────

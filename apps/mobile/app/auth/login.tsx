@@ -6,6 +6,8 @@ import { useMobileTenant } from '../../src/context/MobileTenantContext';
 import { authenticateWithBiometrics, isBiometricSupported } from '../../src/lib/biometrics';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 
+import { ENV_CONFIG } from '../../src/config/env';
+
 export default function LoginScreen() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -50,28 +52,37 @@ export default function LoginScreen() {
     setLoading(true);
     try {
       // In production, try real auth endpoint
-      const response = await fetch(
-        `http://localhost:8081/realms/my-school-os/protocol/openid-connect/token`,
+      let response = await fetch(
+        `${ENV_CONFIG.apiBaseUrl}/api/v1/auth/login`,
         {
           method: 'POST',
-          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-          body: `client_id=my-school-app&username=${encodeURIComponent(email)}&password=${encodeURIComponent(password)}&grant_type=password`
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ username: email, password })
         }
       );
-      
-      let token = 'dummy-token-prod-fallback';
-      if (response.ok) {
-        const data = await response.json();
-        token = data.access_token;
+      if (response.status === 404) {
+        response = await fetch(
+          `${ENV_CONFIG.apiBaseUrl}/api/v1/hr/auth/login`,
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ username: email, password })
+          }
+        );
       }
       
-      let role = 'student';
-      if (email.includes('admin')) role = 'admin';
-      else if (email.includes('teacher')) role = 'teacher';
-      else if (email.includes('parent')) role = 'parent';
-      else if (email.includes('principal')) role = 'admin'; // Principal maps to admin on mobile
+      if (!response.ok) {
+        const errData = await response.json().catch(() => ({}));
+        throw new Error(errData.detail || 'Authentication failed');
+      }
+      
+      const data = await response.json();
+      const token = data.access_token;
+      const refreshToken = data.refresh_token || token;
+      const role = data.role || (email.includes('admin') ? 'admin' : email.includes('teacher') ? 'teacher' : email.includes('parent') ? 'parent' : 'student');
 
       await AsyncStorage.setItem('userToken', token);
+      await AsyncStorage.setItem('refreshToken', refreshToken);
       await AsyncStorage.setItem('userRole', role);
       
       if (rememberMe) {
@@ -93,10 +104,14 @@ export default function LoginScreen() {
   };
 
   const handleBiometricLogin = async () => {
+    const savedToken = await AsyncStorage.getItem('userToken');
+    const savedRole = await AsyncStorage.getItem('userRole');
+    if (!savedToken || !savedRole) {
+      Alert.alert('Biometrics Unavailable', 'Please log in with email and password first to enable biometric authentication.');
+      return;
+    }
     const success = await authenticateWithBiometrics('Verify biometric identity to access Education OS');
     if (success) {
-      const savedRole = await AsyncStorage.getItem('userRole') || 'student';
-      await AsyncStorage.setItem('userToken', 'biometric-verified-token');
       router.replace('/(tabs)/dashboard');
     } else {
       Alert.alert('Authentication Failed', 'Biometric scan failed or cancelled.');
