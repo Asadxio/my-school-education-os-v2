@@ -12,6 +12,7 @@ def get_db():
 from src.shared.events.audit import AuditLog
 from src.shared.events.outbox import engine, Base, OutboxMessage
 from src.domain.students.infrastructure.models import StudentDB  # Register students_enrollment table
+from src.domain.hr.infrastructure.models import EmployeeModel  # Register hr_employees table
 from src.domain.academics.infrastructure.models import *  # Register all ORM models
 
 Base.metadata.create_all(bind=engine)
