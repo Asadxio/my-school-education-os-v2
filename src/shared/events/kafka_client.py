@@ -5,7 +5,7 @@ from confluent_kafka import Producer, Consumer, KafkaException, KafkaError
 
 logger = logging.getLogger(__name__)
 
-KAFKA_BROKERS = os.getenv("KAFKA_BROKERS", "localhost:9092")
+KAFKA_BROKERS = os.getenv("KAFKA_BROKERS", "kafka:29092")
 
 class KafkaPublisher:
     def __init__(self):

@@ -319,7 +319,7 @@ def startup_validation():
 
     # 7. Kafka
     try:
-        kafka_brokers = os.getenv("KAFKA_BROKERS", os.getenv("KAFKA_BROKER_URL", "localhost:9092"))
+        kafka_brokers = os.getenv("KAFKA_BROKERS", os.getenv("KAFKA_BROKER_URL", "kafka:29092"))
         if kafka_brokers and kafka_brokers not in ("mock", ""):
             import socket
             broker_host, broker_port_str = kafka_brokers.split(":")[0], kafka_brokers.split(":")[-1]

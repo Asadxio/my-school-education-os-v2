@@ -202,7 +202,7 @@ class KafkaQueue(IEventQueue):
     """
 
     def __init__(self):
-        self._brokers = os.environ.get("KAFKA_BROKERS", "localhost:9092")
+        self._brokers = os.environ.get("KAFKA_BROKERS", "kafka:29092")
         self._handlers: Dict[str, List[Callable]] = {}
         self._tasks: List[asyncio.Task] = []
         self._running = False
