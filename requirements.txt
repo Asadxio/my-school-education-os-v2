@@ -1,0 +1,83 @@
+# ==============================================================================
+# Education OS — Production Python Dependencies
+# Generated: 2026-07-29
+# Python: 3.11+
+# ==============================================================================
+
+# ── Web Framework ──────────────────────────────────────────────────────────────
+fastapi==0.140.13
+uvicorn[standard]==0.27.1
+starlette>=0.40.0
+
+# ── Data Validation ────────────────────────────────────────────────────────────
+pydantic==2.13.4
+pydantic-settings==2.2.1
+
+# ── Database ───────────────────────────────────────────────────────────────────
+SQLAlchemy==2.0.51
+alembic==1.18.5
+psycopg2-binary==2.9.12
+
+# ── HTTP Client ────────────────────────────────────────────────────────────────
+httpx==0.28.1
+requests>=2.31.0
+
+# ── Async ──────────────────────────────────────────────────────────────────────
+anyio==4.14.0
+
+# ── Caching ────────────────────────────────────────────────────────────────────
+redis==8.0.1
+
+# ── Messaging / Event Streaming ────────────────────────────────────────────────
+confluent-kafka==2.15.0
+
+# ── GraphQL ────────────────────────────────────────────────────────────────────
+strawberry-graphql==0.321.0
+
+# ── Observability ──────────────────────────────────────────────────────────────
+opentelemetry-api==1.23.0
+opentelemetry-sdk==1.23.0
+opentelemetry-exporter-otlp-proto-grpc==1.23.0
+opentelemetry-instrumentation-fastapi==0.44b0
+opentelemetry-instrumentation-sqlalchemy==0.44b0
+opentelemetry-instrumentation-redis==0.44b0
+prometheus-client==0.20.0
+
+# ── Security & Auth ────────────────────────────────────────────────────────────
+cryptography==49.0.0
+python-jose[cryptography]==3.4.0
+python-multipart>=0.0.9
+
+# ── Cloud Storage ──────────────────────────────────────────────────────────────
+boto3==1.43.58
+
+# ── Payment Processing ─────────────────────────────────────────────────────────
+razorpay==2.0.1
+
+# ── Messaging (SMS / WhatsApp) ─────────────────────────────────────────────────
+twilio==9.10.9
+
+# ── Email ──────────────────────────────────────────────────────────────────────
+sendgrid>=6.11.0
+
+# ── Push Notifications ─────────────────────────────────────────────────────────
+firebase-admin==7.4.0
+
+# ── Report Generation ──────────────────────────────────────────────────────────
+reportlab==5.0.0
+openpyxl==3.1.5
+
+# ── Resilience ─────────────────────────────────────────────────────────────────
+tenacity==9.1.4
+
+# ── JSON Schema Validation ─────────────────────────────────────────────────────
+jsonschema>=4.21.0
+
+# ── Stripe Payments ────────────────────────────────────────────────────────────
+stripe>=8.10.0
+
+# ── DNS Resolution (domain verification) ──────────────────────────────────────
+dnspython>=2.6.0
+
+# ── RabbitMQ Async Client ──────────────────────────────────────────────────────
+aio-pika>=9.4.0
