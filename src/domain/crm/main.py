@@ -3,12 +3,14 @@ from fastapi import FastAPI, Depends
 from src.domain.crm.application.services import CRMService
 from src.domain.crm.infrastructure.repositories import CRMRepository
 from src.domain.crm.infrastructure.models import LeadModel, EnquiryModel, FollowUpModel  # register tables
-from src.domain.crm.presentation.api import router, get_service
+from src.domain.crm.presentation.api import router
 from src.shared.events.outbox import SessionLocal, engine, Base
 from src.shared.observability.logging import configure_platform_logger
 from src.shared.observability.telemetry import setup_telemetry
 
 import uvicorn
+
+Base.metadata.create_all(bind=engine)
 
 # ── Schema creation ───────────────────────────────────────────────────────────
 
@@ -31,9 +33,6 @@ def get_db():
 
 def get_crm_service(db=Depends(get_db)) -> CRMService:
     return CRMService(CRMRepository(db))
-
-
-app.dependency_overrides[get_service] = get_crm_service
 
 # ── Health / Ready ────────────────────────────────────────────────────────────
 @app.get("/api/v1/crm/health")
