@@ -7,6 +7,9 @@ from src.shared.observability.telemetry import setup_telemetry
 
 import uvicorn
 
+from src.shared.events.outbox import engine, Base
+Base.metadata.create_all(bind=engine)
+
 # ── App ─────────────────────────────────────────────────────────────────────
 app = FastAPI(title="Library Service")
 
