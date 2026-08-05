@@ -14,7 +14,18 @@ from opentelemetry import trace
 from opentelemetry.sdk.trace import TracerProvider
 from opentelemetry.sdk.trace.export import BatchSpanProcessor
 from opentelemetry.sdk.resources import Resource
-import os
+# ── Patch FastAPI _IncludedRouter for OpenTelemetry Compatibility ────────────
+try:
+    import fastapi.routing
+    if hasattr(fastapi.routing, "_IncludedRouter"):
+        if not hasattr(fastapi.routing._IncludedRouter, "path"):
+            setattr(
+                fastapi.routing._IncludedRouter,
+                "path",
+                property(lambda self: getattr(self, "prefix", ""))
+            )
+except Exception:
+    pass
 
 
 def setup_telemetry(service_name: str, app=None):
