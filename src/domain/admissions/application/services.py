@@ -25,7 +25,7 @@ from src.domain.admissions.infrastructure.models import (
 from src.domain.students.infrastructure.models import StudentDB
 from src.domain.admissions.application.schemas import (
     AdmissionCycleCreate, AdmissionCycleResponse, AdmissionRoundCreate,
-    AdmissionRoundResponse, AdmissionFormCreate, AdmissionFormFieldCreate,
+    AdmissionRoundResponse, AdmissionFormCreate, AdmissionFormResponse, AdmissionFormFieldCreate,
     AdmissionFormRuleCreate, ApplicantCreate, ApplicantUpdate, ApplicantResponse,
     AdmissionApplicationCreate, AdmissionApplicationResponse, DuplicateCheckRequest,
     DuplicateCheckResponse, InterviewPanelCreate, InterviewPanelResponse,
