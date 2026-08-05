@@ -4,11 +4,14 @@ from src.domain.hr.application.services import HRService
 from src.domain.hr.infrastructure.repositories import HRRepository
 from src.domain.hr.infrastructure.models import EmployeeModel  # ensure table registered
 from src.domain.hr.presentation.api import router, get_service
-from src.shared.events.outbox import SessionLocal, engine, Base
+from src.shared.events.audit import AuditLog
+from src.shared.events.outbox import SessionLocal, engine, Base, OutboxMessage
 from src.shared.observability.logging import configure_platform_logger
 from src.shared.observability.telemetry import setup_telemetry
 
 import uvicorn
+
+Base.metadata.create_all(bind=engine)
 
 # ── Schema creation ──────────────────────────────────────────────────────────
 
