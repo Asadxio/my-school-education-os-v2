@@ -37,3 +37,15 @@ class IMeetService(ABC):
     @abstractmethod
     def create_meeting_room(self, topic: str, start_time: str, duration_minutes: int) -> Dict[str, Any]:
         pass
+
+
+class ISmsService(ABC):
+    @abstractmethod
+    def send_sms(self, recipient: str, body: str) -> bool:
+        pass
+
+
+class IWhatsAppService(ABC):
+    @abstractmethod
+    def send_whatsapp(self, recipient: str, body: str, template_name: Optional[str] = None, variables: Optional[Dict[str, Any]] = None) -> bool:
+        pass
