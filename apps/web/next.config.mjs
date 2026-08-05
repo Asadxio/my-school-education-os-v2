@@ -4,6 +4,9 @@ const nextConfig = {
   output: 'standalone',
   trailingSlash: true,
   transpilePackages: ['@myschool/shared'],
+  generateBuildId: async () => {
+    return process.env.GIT_COMMIT || process.env.APP_VERSION || 'production-build';
+  },
   images: {
     unoptimized: true,
   },
