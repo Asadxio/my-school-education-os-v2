@@ -9,6 +9,12 @@ def get_db():
     finally:
         db.close()
 
+from src.shared.events.audit import AuditLog
+from src.shared.events.outbox import engine, Base, OutboxMessage
+from src.domain.academics.infrastructure.models import *  # Register all ORM models
+
+Base.metadata.create_all(bind=engine)
+
 app = FastAPI(title="Academics Service")
 from src.shared.observability.logging import configure_platform_logger
 from src.shared.observability.telemetry import setup_telemetry
