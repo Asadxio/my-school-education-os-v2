@@ -43,7 +43,7 @@ def setup_telemetry(service_name: str, app=None):
         # protobuf C-extensions are unavailable (e.g. CPython 3.14).
         try:
             from opentelemetry.exporter.otlp.proto.grpc.trace_exporter import OTLPSpanExporter
-            otlp_endpoint = os.getenv("OTEL_EXPORTER_OTLP_ENDPOINT", "http://localhost:4317")
+            otlp_endpoint = os.getenv("OTEL_EXPORTER_OTLP_ENDPOINT", "http://jaeger:4317")
             processor = BatchSpanProcessor(OTLPSpanExporter(endpoint=otlp_endpoint, insecure=True))
             provider.add_span_processor(processor)
         except Exception:
