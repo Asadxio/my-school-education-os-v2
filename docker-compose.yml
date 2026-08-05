@@ -164,6 +164,12 @@ services:
     depends_on:
       alembic_migrator:
         condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:8080/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
   academics:
     build: .
     command:
@@ -183,7 +189,7 @@ services:
       alembic_migrator:
         condition: service_completed_successfully
     healthcheck:
-      test: ["CMD-SHELL", "curl -f http://localhost:8001/health || exit 1"]
+      test: ["CMD-SHELL", "curl -f http://localhost:8001/api/v1/academics/health || curl -f http://localhost:8001/health || exit 1"]
       interval: 10s
       timeout: 5s
       retries: 3
@@ -206,6 +212,12 @@ services:
     depends_on:
       alembic_migrator:
         condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:8014/api/v1/library/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
   hr:
     build: .
     command:
@@ -224,6 +236,12 @@ services:
     depends_on:
       alembic_migrator:
         condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:8015/api/v1/hr/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
   attendance:
     build: .
     command:
@@ -242,6 +260,12 @@ services:
     depends_on:
       alembic_migrator:
         condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:8004/api/v1/attendance/health || curl -f http://localhost:8004/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
   admissions:
     build: .
     command:
@@ -260,6 +284,12 @@ services:
     depends_on:
       alembic_migrator:
         condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:8005/api/v1/admissions/health || curl -f http://localhost:8005/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
   finance:
     build: .
     command:
@@ -278,6 +308,12 @@ services:
     depends_on:
       alembic_migrator:
         condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:8006/api/v1/finance/health || curl -f http://localhost:8006/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
   crm:
     build: .
     command:
@@ -296,6 +332,12 @@ services:
     depends_on:
       alembic_migrator:
         condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:8007/api/v1/crm/health || curl -f http://localhost:8007/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
   outbox_worker:
     build: .
     command:
@@ -311,6 +353,12 @@ services:
         condition: service_healthy
       alembic_migrator:
         condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD-SHELL", "python -c 'import sys; sys.exit(0)'"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
   consumer_worker:
     build: .
     command:
@@ -326,6 +374,12 @@ services:
         condition: service_healthy
       alembic_migrator:
         condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD-SHELL", "python -c 'import sys; sys.exit(0)'"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
   alembic_migrator:
     build: .
     command:

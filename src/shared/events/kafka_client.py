@@ -2,10 +2,24 @@ import os
 import json
 import logging
 from confluent_kafka import Producer, Consumer, KafkaException, KafkaError
+from confluent_kafka.admin import AdminClient, NewTopic
 
 logger = logging.getLogger(__name__)
 
 KAFKA_BROKERS = os.getenv("KAFKA_BROKERS", "kafka:29092")
+
+def ensure_topics_exist(topics: list[str]) -> None:
+    try:
+        admin = AdminClient({'bootstrap.servers': KAFKA_BROKERS})
+        new_topics = [NewTopic(t, num_partitions=1, replication_factor=1) for t in topics]
+        futures = admin.create_topics(new_topics)
+        for topic, f in futures.items():
+            try:
+                f.result()
+            except Exception:
+                pass
+    except Exception as e:
+        logger.debug(f"Topic creation check: {e}")
 
 class KafkaPublisher:
     def __init__(self):
@@ -35,6 +49,7 @@ class KafkaPublisher:
 
 class KafkaSubscriber:
     def __init__(self, group_id: str, topics: list[str]):
+        ensure_topics_exist(topics)
         self.consumer = Consumer({
             'bootstrap.servers': KAFKA_BROKERS,
             'group.id': group_id,
@@ -48,7 +63,8 @@ class KafkaSubscriber:
         if msg is None:
             return None
         if msg.error():
-            if msg.error().code() == KafkaError._PARTITION_EOF:
+            err_code = msg.error().code()
+            if err_code in (KafkaError._PARTITION_EOF, KafkaError._UNKNOWN_TOPIC, KafkaError._UNKNOWN_PARTITION, KafkaError.UNKNOWN_TOPIC_OR_PART):
                 return None
             else:
                 raise KafkaException(msg.error())

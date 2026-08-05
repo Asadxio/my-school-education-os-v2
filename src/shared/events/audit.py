@@ -35,7 +35,7 @@ class AuditLog(AuditBase):
     actor_id = Column(String, nullable=True)
     correlation_id = Column(String, nullable=True, index=True)
 
-KAFKA_BROKER = os.getenv("KAFKA_BROKER_URL", "kafka:9092")
+KAFKA_BROKER = os.getenv("KAFKA_BROKERS", os.getenv("KAFKA_BROKER_URL", "kafka:29092"))
 if os.getenv("TESTING") == "1":
     class MockKafkaProducer:
         def __init__(self, conf): pass
