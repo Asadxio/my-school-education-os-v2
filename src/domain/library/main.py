@@ -7,7 +7,8 @@ from src.shared.observability.telemetry import setup_telemetry
 
 import uvicorn
 
-from src.shared.events.outbox import engine, Base
+from src.shared.events.audit import AuditLog
+from src.shared.events.outbox import engine, Base, OutboxMessage
 Base.metadata.create_all(bind=engine)
 
 # ── App ─────────────────────────────────────────────────────────────────────
