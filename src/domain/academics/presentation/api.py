@@ -1,5 +1,5 @@
-from typing import List
-from fastapi import APIRouter, Depends, HTTPException, status
+from typing import List, Optional
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
 from src.shared.auth.dependencies import require_auth, require_role
 from src.shared.unit_of_work import UnitOfWork
 from src.domain.academics.application.schemas import (

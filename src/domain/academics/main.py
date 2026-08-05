@@ -17,10 +17,16 @@ setup_telemetry("academics", app=app)
 
 
 # ── Health / Ready ──────────────────────────────────────────────────────────
+@app.get("/health")
 @app.get("/api/v1/academics/health")
 def health():
     return {"status": "ok", "service": "academics"}
 
+@app.get("/liveness")
+def liveness():
+    return {"status": "alive"}
+
+@app.get("/readiness")
 @app.get("/api/v1/academics/ready")
 def ready():
     return {"status": "ready"}
