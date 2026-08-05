@@ -1,7 +1,7 @@
 from fastapi import FastAPI
 
 from src.domain.library.presentation.api import router
-from src.domain.library.infrastructure.models import BookCatalogModel, CirculationLoanModel  # ensure tables registered
+from src.domain.library.infrastructure.models import BookDB, BookCopyDB, BookIssueDB  # ensure tables registered
 from src.shared.observability.logging import configure_platform_logger
 from src.shared.observability.telemetry import setup_telemetry
 
