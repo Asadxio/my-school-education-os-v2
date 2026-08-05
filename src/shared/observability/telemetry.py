@@ -10,6 +10,7 @@ opentelemetry-instrumentation-fastapi crashes on newer Starlette
 versions with _IncludedRouter objects. Tracing still works via
 the TracerProvider; only auto-instrumentation of HTTP spans is skipped.
 """
+import os
 from opentelemetry import trace
 from opentelemetry.sdk.trace import TracerProvider
 from opentelemetry.sdk.trace.export import BatchSpanProcessor
