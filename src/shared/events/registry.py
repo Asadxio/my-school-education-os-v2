@@ -373,6 +373,38 @@ EventRegistry.register(EventDefinition(
     event_schema=SchemaDefinition(name="AttendanceUpdated", version="v1", location="schemas/attendance/attendance_updated_v1.json")
 ))
 
+EventRegistry.register(EventDefinition(
+    topic="attendance.records",
+    event_type="AttendanceCorrected",
+    owner="attendance_team",
+    consumers=["analytics_team", "communication_team"],
+    event_schema=SchemaDefinition(name="AttendanceCorrected", version="v1", location="schemas/attendance/attendance_corrected_v1.json")
+))
+
+EventRegistry.register(EventDefinition(
+    topic="attendance.records",
+    event_type="AttendanceLate",
+    owner="attendance_team",
+    consumers=["analytics_team", "communication_team"],
+    event_schema=SchemaDefinition(name="AttendanceLate", version="v1", location="schemas/attendance/attendance_late_v1.json")
+))
+
+EventRegistry.register(EventDefinition(
+    topic="attendance.records",
+    event_type="AttendanceAbsent",
+    owner="attendance_team",
+    consumers=["analytics_team", "communication_team"],
+    event_schema=SchemaDefinition(name="AttendanceAbsent", version="v1", location="schemas/attendance/attendance_absent_v1.json")
+))
+
+EventRegistry.register(EventDefinition(
+    topic="attendance.devices",
+    event_type="AttendanceDeviceOffline",
+    owner="attendance_team",
+    consumers=["analytics_team", "communication_team"],
+    event_schema=SchemaDefinition(name="AttendanceDeviceOffline", version="v1", location="schemas/attendance/attendance_device_offline_v1.json")
+))
+
 
 EventRegistry.register(EventDefinition(
     topic="admissions.students",
@@ -480,6 +512,7 @@ EventRegistry.register(EventDefinition(
 ))
 
 
+
 # ── Tenant Provisioning Event ──
 EventRegistry.register(EventDefinition(
     topic="onboarding.provisioning",
@@ -487,6 +520,227 @@ EventRegistry.register(EventDefinition(
     owner="onboarding_team",
     consumers=["academics_team", "finance_team", "communication_team"],
     event_schema=SchemaDefinition(name="TenantProvisioned", version="v1", location="schemas/onboarding/tenant_provisioned_v1.json")
+))
+
+
+# ── Phase 3.3 Milestone 3: Timetable Engine Events ──
+EventRegistry.register(EventDefinition(
+    topic="timetable.lifecycle",
+    event_type="TimetablePublished",
+    owner="timetable_team",
+    consumers=["analytics_team", "communication_team", "parent_portal_team"],
+    event_schema=SchemaDefinition(name="TimetablePublished", version="v1", location="schemas/timetable/timetable_published_v1.json")
+))
+
+EventRegistry.register(EventDefinition(
+    topic="timetable.lifecycle",
+    event_type="TimetableArchived",
+    owner="timetable_team",
+    consumers=["analytics_team"],
+    event_schema=SchemaDefinition(name="TimetableArchived", version="v1", location="schemas/timetable/timetable_archived_v1.json")
+))
+
+EventRegistry.register(EventDefinition(
+    topic="timetable.substitutions",
+    event_type="TeacherSubstituted",
+    owner="timetable_team",
+    consumers=["analytics_team", "communication_team", "parent_portal_team"],
+    event_schema=SchemaDefinition(name="TeacherSubstituted", version="v1", location="schemas/timetable/teacher_substituted_v1.json")
+))
+
+EventRegistry.register(EventDefinition(
+    topic="timetable.substitutions",
+    event_type="TeacherSubstitutionRemoved",
+    owner="timetable_team",
+    consumers=["analytics_team", "communication_team"],
+    event_schema=SchemaDefinition(name="TeacherSubstitutionRemoved", version="v1", location="schemas/timetable/teacher_substitution_removed_v1.json")
+))
+
+EventRegistry.register(EventDefinition(
+    topic="timetable.validation",
+    event_type="TimetableConflictDetected",
+    owner="timetable_team",
+    consumers=["analytics_team"],
+    event_schema=SchemaDefinition(name="TimetableConflictDetected", version="v1", location="schemas/timetable/timetable_conflict_detected_v1.json")
+))
+
+# ── Sprint S-4/Phase 3.3 Examination Events ──
+EventRegistry.register(EventDefinition(
+    topic="exams.lifecycle",
+    event_type="ExamSessionCreated",
+    owner="examination_team",
+    consumers=["analytics_team"],
+    event_schema=SchemaDefinition(name="ExamSessionCreated", version="v1", location="schemas/exams/exam_session_created_v1.json")
+))
+
+EventRegistry.register(EventDefinition(
+    topic="exams.lifecycle",
+    event_type="ExamSessionScheduled",
+    owner="examination_team",
+    consumers=["analytics_team", "calendar_team"],
+    event_schema=SchemaDefinition(name="ExamSessionScheduled", version="v1", location="schemas/exams/exam_session_scheduled_v1.json")
+))
+
+EventRegistry.register(EventDefinition(
+    topic="exams.marks",
+    event_type="MarksEntered",
+    owner="examination_team",
+    consumers=["analytics_team"],
+    event_schema=SchemaDefinition(name="MarksEntered", version="v1", location="schemas/exams/marks_entered_v1.json")
+))
+
+EventRegistry.register(EventDefinition(
+    topic="exams.marks",
+    event_type="MarksLocked",
+    owner="examination_team",
+    consumers=["analytics_team", "billing_team"],
+    event_schema=SchemaDefinition(name="MarksLocked", version="v1", location="schemas/exams/marks_locked_v1.json")
+))
+
+EventRegistry.register(EventDefinition(
+    topic="exams.marks",
+    event_type="MarksModerated",
+    owner="examination_team",
+    consumers=["analytics_team"],
+    event_schema=SchemaDefinition(name="MarksModerated", version="v1", location="schemas/exams/marks_moderated_v1.json")
+))
+
+EventRegistry.register(EventDefinition(
+    topic="exams.results",
+    event_type="ResultsComputed",
+    owner="examination_team",
+    consumers=["analytics_team"],
+    event_schema=SchemaDefinition(name="ResultsComputed", version="v1", location="schemas/exams/results_computed_v1.json")
+))
+
+EventRegistry.register(EventDefinition(
+    topic="exams.results",
+    event_type="ResultsPublished",
+    owner="examination_team",
+    consumers=["analytics_team", "communication_team", "parent_portal_team"],
+    event_schema=SchemaDefinition(name="ResultsPublished", version="v1", location="schemas/exams/results_published_v1.json")
+))
+
+EventRegistry.register(EventDefinition(
+    topic="exams.report_cards",
+    event_type="ReportCardGenerated",
+    owner="examination_team",
+    consumers=["analytics_team"],
+    event_schema=SchemaDefinition(name="ReportCardGenerated", version="v1", location="schemas/exams/report_card_generated_v1.json")
+))
+
+EventRegistry.register(EventDefinition(
+    topic="exams.report_cards",
+    event_type="ReportCardPublished",
+    owner="examination_team",
+    consumers=["analytics_team", "communication_team", "parent_portal_team"],
+    event_schema=SchemaDefinition(name="ReportCardPublished", version="v1", location="schemas/exams/report_card_published_v1.json")
+))
+
+EventRegistry.register(EventDefinition(
+    topic="exams.transcripts",
+    event_type="TranscriptIssued",
+    owner="examination_team",
+    consumers=["analytics_team", "parent_portal_team"],
+    event_schema=SchemaDefinition(name="TranscriptIssued", version="v1", location="schemas/exams/transcript_issued_v1.json")
+))
+
+EventRegistry.register(EventDefinition(
+    topic="exams.gpa_audit",
+    event_type="GpaRecalculated",
+    owner="examination_team",
+    consumers=["analytics_team", "audit_team"],
+    event_schema=SchemaDefinition(name="GpaRecalculated", version="v1", location="schemas/exams/gpa_recalculated_v1.json")
+))
+
+
+# ── Academics Teacher Assignment Events ──
+EventRegistry.register(EventDefinition(
+    topic="academics.class_teacher",
+    event_type="ClassTeacherAssigned",
+    owner="academics_team",
+    consumers=["analytics_team", "communication_team"],
+    event_schema=SchemaDefinition(name="ClassTeacherAssigned", version="v1", location="schemas/academics/class_teacher_assigned_v1.json")
+))
+
+EventRegistry.register(EventDefinition(
+    topic="academics.class_teacher",
+    event_type="ClassTeacherRelieved",
+    owner="academics_team",
+    consumers=["analytics_team", "communication_team"],
+    event_schema=SchemaDefinition(name="ClassTeacherRelieved", version="v1", location="schemas/academics/class_teacher_relieved_v1.json")
+))
+
+EventRegistry.register(EventDefinition(
+    topic="academics.subject_teacher",
+    event_type="SubjectTeacherAssigned",
+    owner="academics_team",
+    consumers=["analytics_team", "communication_team"],
+    event_schema=SchemaDefinition(name="SubjectTeacherAssigned", version="v1", location="schemas/academics/subject_teacher_assigned_v1.json")
+))
+
+EventRegistry.register(EventDefinition(
+    topic="academics.subject_teacher",
+    event_type="SubjectTeacherRelieved",
+    owner="academics_team",
+    consumers=["analytics_team", "communication_team"],
+    event_schema=SchemaDefinition(name="SubjectTeacherRelieved", version="v1", location="schemas/academics/subject_teacher_relieved_v1.json")
+))
+
+EventRegistry.register(EventDefinition(
+    topic="academics.subject_teacher",
+    event_type="SubjectTeacherSubstituted",
+    owner="academics_team",
+    consumers=["analytics_team", "communication_team"],
+    event_schema=SchemaDefinition(name="SubjectTeacherSubstituted", version="v1", location="schemas/academics/subject_teacher_substituted_v1.json")
+))
+
+EventRegistry.register(EventDefinition(
+    topic="academics.subject_teacher",
+    event_type="SubjectTeacherRestored",
+    owner="academics_team",
+    consumers=["analytics_team", "communication_team"],
+    event_schema=SchemaDefinition(name="SubjectTeacherRestored", version="v1", location="schemas/academics/subject_teacher_restored_v1.json")
+))
+
+EventRegistry.register(EventDefinition(
+    topic="academics.workload",
+    event_type="TeacherWorkloadInitialized",
+    owner="academics_team",
+    consumers=["analytics_team"],
+    event_schema=SchemaDefinition(name="TeacherWorkloadInitialized", version="v1", location="schemas/academics/teacher_workload_initialized_v1.json")
+))
+
+EventRegistry.register(EventDefinition(
+    topic="academics.workload",
+    event_type="TeacherWorkloadUpdated",
+    owner="academics_team",
+    consumers=["analytics_team"],
+    event_schema=SchemaDefinition(name="TeacherWorkloadUpdated", version="v1", location="schemas/academics/teacher_workload_updated_v1.json")
+))
+
+EventRegistry.register(EventDefinition(
+    topic="academics.availability",
+    event_type="TeacherAvailabilityUpdated",
+    owner="academics_team",
+    consumers=["analytics_team"],
+    event_schema=SchemaDefinition(name="TeacherAvailabilityUpdated", version="v1", location="schemas/academics/teacher_availability_updated_v1.json")
+))
+
+EventRegistry.register(EventDefinition(
+    topic="academics.conflicts",
+    event_type="TeacherConflictLogged",
+    owner="academics_team",
+    consumers=["analytics_team"],
+    event_schema=SchemaDefinition(name="TeacherConflictLogged", version="v1", location="schemas/academics/teacher_conflict_logged_v1.json")
+))
+
+EventRegistry.register(EventDefinition(
+    topic="academics.conflicts",
+    event_type="TeacherConflictResolved",
+    owner="academics_team",
+    consumers=["analytics_team"],
+    event_schema=SchemaDefinition(name="TeacherConflictResolved", version="v1", location="schemas/academics/teacher_conflict_resolved_v1.json")
 ))
 
 

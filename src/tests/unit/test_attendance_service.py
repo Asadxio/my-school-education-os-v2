@@ -178,20 +178,19 @@ def test_update_attendance_under_48h(service):
         status=AttendanceStatus.PRESENT,
     )
 
-    updated = service.update_attendance(
-        record_id=record.id,
-        status=AttendanceStatus.LATE,
-        remarks="Late arrival by 10 mins",
-    )
-    assert updated.status == AttendanceStatus.LATE
-    assert updated.remarks == "Late arrival by 10 mins"
+    with pytest.raises(ValidationError) as excinfo:
+        service.update_attendance(
+            record_id=record.id,
+            status=AttendanceStatus.LATE,
+            remarks="Late arrival by 10 mins",
+        )
+    assert "Direct edits of attendance records are disabled" in str(excinfo.value)
 
 
 def test_update_attendance_lock_after_48h(service):
     # Date 3 days ago
     target_date = datetime.utcnow().date() - timedelta(days=3)
     
-    # We directly store the record in repository bypassing checks for setup
     record = AttendanceRecord(
         id="rec_old",
         person_id="student_123",
@@ -207,11 +206,12 @@ def test_update_attendance_lock_after_48h(service):
             record_id=record.id,
             status=AttendanceStatus.ABSENT,
         )
-    assert "locks after 48 hours" in str(excinfo.value)
+    assert "Direct edits of attendance records are disabled" in str(excinfo.value)
 
 
 def test_correction_request_flow(service):
-    target_date = datetime.utcnow().date() - timedelta(days=3)
+    # Date 1 day ago (within 48 hours correction window)
+    target_date = datetime.utcnow().date() - timedelta(days=1)
     record = AttendanceRecord(
         id="rec_old",
         person_id="student_123",
@@ -223,10 +223,11 @@ def test_correction_request_flow(service):
     service.repository.save(record)
 
     # Submit correction
-    corr = service.submit_correction(
+    corr = service.request_attendance_correction(
         attendance_record_id=record.id,
         new_status=AttendanceStatus.PRESENT,
         reason="Mistakenly marked absent",
+        requested_by="teacher_user",
     )
     assert corr.id is not None
     assert corr.attendance_record_id == record.id
@@ -235,7 +236,7 @@ def test_correction_request_flow(service):
     assert corr.status == ApprovalStatus.PENDING
 
     # Approve correction
-    corr_approved = service.approve_correction(
+    corr_approved = service.approve_attendance_correction(
         correction_id=corr.id,
         approved_by="admin_user",
     )
@@ -243,10 +244,19 @@ def test_correction_request_flow(service):
     assert corr_approved.approved_by == "admin_user"
     assert corr_approved.approved_at is not None
 
-    # Verify original record status is updated
-    updated_rec = service.get_attendance(record.id)
-    assert updated_rec.status == AttendanceStatus.PRESENT
-    assert "Corrected to PRESENT" in updated_rec.remarks
+    # Verify original record is soft-deleted and cannot be fetched directly
+    assert service.get_attendance(record.id) is None
+
+    # Verify corrected record status is present via search
+    records = service.search_records(
+        date_from=target_date,
+        date_to=target_date,
+        person_id="student_123",
+        person_type=PersonType.STUDENT
+    )
+    assert len(records) == 1
+    assert records[0].status == AttendanceStatus.PRESENT
+    assert "Corrected from ABSENT to PRESENT" in records[0].remarks
 
 
 def test_leave_request_flow(service):

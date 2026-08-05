@@ -148,7 +148,7 @@ class ItemResponse(BaseModel):
     standard_cost: float
     reorder_level: int
     barcode: Optional[str]
-    is_depreciable: bool
+    is_depreciable: Optional[bool] = False
     depreciation_method: Optional[str]
     status: str
 

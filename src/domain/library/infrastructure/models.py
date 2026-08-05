@@ -1,193 +1,270 @@
+"""
+Phase 3.3 — Milestone 8: Library Management Engine
+SQLAlchemy Domain Models (all extending BaseEntity for Multi-Tenant RLS, OCC, Soft Delete, Audit)
+"""
+
 import uuid
-from datetime import datetime, date
+from datetime import datetime, date, UTC
+from enum import Enum as PyEnum
 from sqlalchemy import (
     Column, String, Integer, Float, Boolean,
-    Date, DateTime, Time, Enum as SQLEnum, ForeignKey, JSON, Text,
+    Date, DateTime, Time, Enum as SQLEnum, ForeignKey, JSON, Text, Numeric
 )
 from sqlalchemy.orm import relationship
-from src.shared.events.outbox import Base
-from src.shared.domain.enums import (
-    BookCopyStatus, LoanStatus, FineStatus,
-    FineTransactionType, ReservationStatus, BookCondition,
-)
+from src.shared.events.outbox import Base, BaseEntity
 
 
-# ─────────────────────────────────────────────────────────────
-# 1. BookCatalogModel (CTO #11 — procurement & acquisition)
-# ─────────────────────────────────────────────────────────────
-class BookCatalogModel(Base):
-    """Master book catalog entry in the library."""
-    __tablename__ = "library_books"
+# ── M8 ENUMS ─────────────────────────────────────────────────────────────────
 
-    id = Column(String, primary_key=True, default=lambda: str(uuid.uuid4()))
-    tenant_id = Column(String, nullable=False, index=True)
-    campus_id = Column(String, nullable=False, index=True)
-    isbn = Column(String, nullable=True, index=True)
-    title = Column(String, nullable=False, index=True)
-    author = Column(String, nullable=False, index=True)
-    publisher = Column(String, nullable=True)
-    edition = Column(String, nullable=True)
+class BookCopyStatus(str, PyEnum):
+    AVAILABLE = "AVAILABLE"
+    ISSUED = "ISSUED"
+    RESERVED = "RESERVED"
+    LOST = "LOST"
+    DAMAGED = "DAMAGED"
+    MAINTENANCE = "MAINTENANCE"
+
+
+class BookCondition(str, PyEnum):
+    NEW = "NEW"
+    GOOD = "GOOD"
+    FAIR = "FAIR"
+    DAMAGED = "DAMAGED"
+    LOST = "LOST"
+
+
+class BookIssueStatus(str, PyEnum):
+    ISSUED = "ISSUED"
+    RETURNED = "RETURNED"
+    OVERDUE = "OVERDUE"
+    LOST = "LOST"
+
+
+class ReservationStatus(str, PyEnum):
+    PENDING = "PENDING"
+    FULFILLED = "FULFILLED"
+    CANCELLED = "CANCELLED"
+    EXPIRED = "EXPIRED"
+
+
+class FineStatus(str, PyEnum):
+    UNPAID = "UNPAID"
+    PARTIALLY_PAID = "PARTIALLY_PAID"
+    PAID = "PAID"
+    WAIVED = "WAIVED"
+
+
+class FineReason(str, PyEnum):
+    OVERDUE = "OVERDUE"
+    LOST = "LOST"
+    DAMAGED = "DAMAGED"
+
+
+# ── MASTER METADATA MODELS ───────────────────────────────────────────────────
+
+class AuthorDB(BaseEntity):
+    """Author master entity."""
+    __tablename__ = "library_authors"
+
+    name = Column(String(200), nullable=False, index=True)
+    biography = Column(Text, nullable=True)
+    country = Column(String(100), nullable=True)
+
+
+class PublisherDB(BaseEntity):
+    """Publisher master entity."""
+    __tablename__ = "library_publishers"
+
+    name = Column(String(200), nullable=False, index=True)
+    contact_email = Column(String(150), nullable=True)
+    address = Column(Text, nullable=True)
+    website = Column(String(200), nullable=True)
+
+
+class BookCategoryDB(BaseEntity):
+    """Book category taxonomy."""
+    __tablename__ = "library_categories"
+
+    name = Column(String(150), nullable=False, index=True)
+    code = Column(String(50), nullable=False, index=True)
+    description = Column(Text, nullable=True)
+    parent_category_id = Column(String, ForeignKey("library_categories.id"), nullable=True)
+
+
+class RackDB(BaseEntity):
+    """Physical storage rack location."""
+    __tablename__ = "library_racks"
+
+    name = Column(String(100), nullable=False, index=True)
+    code = Column(String(50), nullable=False, index=True)
+    location_building = Column(String(100), nullable=True)
+    floor = Column(String(50), nullable=True)
+
+
+class ShelfDB(BaseEntity):
+    """Physical shelf within a rack."""
+    __tablename__ = "library_shelves"
+
+    name = Column(String(100), nullable=False, index=True)
+    code = Column(String(50), nullable=False, index=True)
+    rack_id = Column(String, ForeignKey("library_racks.id"), nullable=False, index=True)
+    capacity = Column(Integer, default=50, nullable=False)
+
+
+# ── CATALOG & COPIES ─────────────────────────────────────────────────────────
+
+class BookDB(BaseEntity):
+    """Master book catalog entry."""
+    __tablename__ = "library_books_v2"
+
+    isbn = Column(String(30), nullable=True, index=True)
+    title = Column(String(300), nullable=False, index=True)
+    author_id = Column(String, ForeignKey("library_authors.id"), nullable=True, index=True)
+    publisher_id = Column(String, ForeignKey("library_publishers.id"), nullable=True, index=True)
+    category_id = Column(String, ForeignKey("library_categories.id"), nullable=True, index=True)
+    author_name = Column(String(200), nullable=True, index=True)
+    publisher_name = Column(String(200), nullable=True)
+    category_name = Column(String(150), nullable=True)
+    edition = Column(String(50), nullable=True)
     publication_year = Column(Integer, nullable=True)
-    category = Column(String, nullable=False, index=True)  # e.g. "Science", "Literature"
-    subject = Column(String, nullable=True, index=True)
-    language = Column(String, nullable=False, default="English")
-    rack_location = Column(String, nullable=True)         # Shelf location e.g. "A-12-3"
-    purchase_order = Column(String, nullable=True)        # CTO #11
-    vendor = Column(String, nullable=True)                # CTO #11
-    invoice_reference = Column(String, nullable=True)     # CTO #11
-    donation_flag = Column(Boolean, nullable=False, default=False)  # CTO #11
+    language = Column(String(50), default="English", nullable=False)
+    subject = Column(String(150), nullable=True, index=True)
+    rack_id = Column(String, ForeignKey("library_racks.id"), nullable=True)
+    shelf_id = Column(String, ForeignKey("library_shelves.id"), nullable=True)
+    total_copies = Column(Integer, default=0, nullable=False)
+    available_copies = Column(Integer, default=0, nullable=False)
+    description = Column(Text, nullable=True)
+    cover_image_url = Column(String(500), nullable=True)
 
-    copies = relationship("BookCopyModel", back_populates="catalog",
-                          cascade="all, delete-orphan", lazy="select")
-    reservations = relationship("BookReservationModel", back_populates="catalog",
-                                cascade="all, delete-orphan", lazy="select")
+    copies = relationship("BookCopyDB", back_populates="book", cascade="all, delete-orphan")
 
 
-# ─────────────────────────────────────────────────────────────
-# 2. BookCopyModel (CTO #1, #5, #6 — copy tracking & RFID)
-# ─────────────────────────────────────────────────────────────
-class BookCopyModel(Base):
-    """Physical book copy tracking with accession #, barcode, valuation, RFID, and condition."""
-    __tablename__ = "library_book_copies"
+class BookCopyDB(BaseEntity):
+    """Physical copy entity with barcode, accession register, and RFID support."""
+    __tablename__ = "library_book_copies_v2"
 
-    id = Column(String, primary_key=True, default=lambda: str(uuid.uuid4()))
-    tenant_id = Column(String, nullable=False, index=True)
-    book_id = Column(String, ForeignKey("library_books.id"), nullable=False, index=True)
-    accession_number = Column(String, nullable=False, unique=True, index=True)  # e.g. ACC-2026-001
-    barcode = Column(String, nullable=False, unique=True, index=True)           # Optical barcode
-    rfid_tag = Column(String, nullable=True, index=True)                        # CTO #6: RFID tag
-    rfid_status = Column(String, nullable=True, default="INACTIVE")             # CTO #6: ACTIVE/INACTIVE
-    status = Column(SQLEnum(BookCopyStatus), nullable=False, default=BookCopyStatus.AVAILABLE)
-    condition = Column(SQLEnum(BookCondition), nullable=False, default=BookCondition.GOOD)
-    acquisition_date = Column(Date, nullable=True)                             # CTO #1
-    acquisition_cost = Column(Float, nullable=True)                            # CTO #1
-    supplier_id = Column(String, nullable=True)                                # CTO #1
-    funding_source = Column(String, nullable=True)                             # CTO #1
-    replacement_cost = Column(Float, nullable=True)                            # CTO #1
+    book_id = Column(String, ForeignKey("library_books_v2.id"), nullable=False, index=True)
+    accession_number = Column(String(100), nullable=False, index=True)
+    barcode = Column(String(100), nullable=False, index=True)
+    rfid_tag = Column(String(100), nullable=True, index=True)
+    status = Column(SQLEnum(BookCopyStatus), default=BookCopyStatus.AVAILABLE, nullable=False)
+    condition = Column(SQLEnum(BookCondition), default=BookCondition.GOOD, nullable=False)
+    acquisition_date = Column(Date, nullable=True)
+    acquisition_cost = Column(Numeric(12, 2), default=0.0, nullable=False)
+    replacement_cost = Column(Numeric(12, 2), default=0.0, nullable=False)
+    location_note = Column(String(200), nullable=True)
 
-    catalog = relationship("BookCatalogModel", back_populates="copies")
-    loans = relationship("CirculationLoanModel", back_populates="copy",
-                          cascade="all, delete-orphan", lazy="select")
+    book = relationship("BookDB", back_populates="copies")
 
 
-# ─────────────────────────────────────────────────────────────
-# 3. CirculationLoanModel (CTO #4, #5 — loan history & renewal)
-# ─────────────────────────────────────────────────────────────
-class CirculationLoanModel(Base):
-    """Circulation loan record tracking issues, returns, condition, and renewal history."""
-    __tablename__ = "library_loans"
+# ── MEMBERS & ISSUES / RETURNS ───────────────────────────────────────────────
 
-    id = Column(String, primary_key=True, default=lambda: str(uuid.uuid4()))
-    tenant_id = Column(String, nullable=False, index=True)
-    campus_id = Column(String, nullable=False, index=True)
-    copy_id = Column(String, ForeignKey("library_book_copies.id"), nullable=False, index=True)
-    borrower_id = Column(String, nullable=False, index=True)  # Student ID / Teacher ID
-    borrower_role = Column(String, nullable=False)            # STUDENT, TEACHER, STAFF
-    issued_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+class LibraryMemberDB(BaseEntity):
+    """Library member account (student, teacher, or staff)."""
+    __tablename__ = "library_members"
+
+    user_id = Column(String, nullable=False, index=True)
+    member_number = Column(String(100), nullable=False, index=True)
+    role = Column(String(50), default="STUDENT", nullable=False)
+    max_books_allowed = Column(Integer, default=3, nullable=False)
+    current_issued_count = Column(Integer, default=0, nullable=False)
+    is_active = Column(Boolean, default=True, nullable=False)
+    notes = Column(Text, nullable=True)
+
+
+class BookIssueDB(BaseEntity):
+    """Circulation issue / return record."""
+    __tablename__ = "library_issues"
+
+    copy_id = Column(String, ForeignKey("library_book_copies_v2.id"), nullable=False, index=True)
+    book_id = Column(String, ForeignKey("library_books_v2.id"), nullable=False, index=True)
+    member_id = Column(String, nullable=False, index=True)
+    borrower_role = Column(String(50), default="STUDENT", nullable=False)
+    issued_at = Column(DateTime, default=lambda: datetime.now(UTC).replace(tzinfo=None), nullable=False)
     due_date = Column(Date, nullable=False)
     returned_at = Column(DateTime, nullable=True)
-    renewals_count = Column(Integer, nullable=False, default=0)
-    renewal_history = Column(JSON, nullable=True)              # CTO #4: list of [{renewed_at, previous_due_date}]
-    status = Column(SQLEnum(LoanStatus), nullable=False, default=LoanStatus.ISSUED)
-    condition_before_issue = Column(SQLEnum(BookCondition), nullable=False, default=BookCondition.GOOD)  # CTO #5
-    condition_after_return = Column(SQLEnum(BookCondition), nullable=True)                                  # CTO #5
-    damage_notes = Column(Text, nullable=True)                                                             # CTO #5
-    inspection_by = Column(String, nullable=True)                                                          # CTO #5
-
-    copy = relationship("BookCopyModel", back_populates="loans")
-    fines = relationship("LibraryFineModel", back_populates="loan",
-                         cascade="all, delete-orphan", lazy="select")
+    renewals_count = Column(Integer, default=0, nullable=False)
+    status = Column(SQLEnum(BookIssueStatus), default=BookIssueStatus.ISSUED, nullable=False)
+    condition_on_issue = Column(SQLEnum(BookCondition), default=BookCondition.GOOD, nullable=False)
+    condition_on_return = Column(SQLEnum(BookCondition), nullable=True)
+    notes = Column(Text, nullable=True)
 
 
-# ─────────────────────────────────────────────────────────────
-# 4. LibraryFineModel & 5. FineTransactionModel (CTO #2 — ledger)
-# ─────────────────────────────────────────────────────────────
-class LibraryFineModel(Base):
-    """Library fine header record for overdue loans or book damage."""
-    __tablename__ = "library_fines"
+class BookRenewalDB(BaseEntity):
+    """Book renewal log."""
+    __tablename__ = "library_renewals"
 
-    id = Column(String, primary_key=True, default=lambda: str(uuid.uuid4()))
-    tenant_id = Column(String, nullable=False, index=True)
-    loan_id = Column(String, ForeignKey("library_loans.id"), nullable=True, index=True)
-    borrower_id = Column(String, nullable=False, index=True)
-    borrower_role = Column(String, nullable=False)
-    fine_amount = Column(Float, nullable=False)
-    paid_amount = Column(Float, nullable=False, default=0.0)
-    waived_amount = Column(Float, nullable=False, default=0.0)
-    status = Column(SQLEnum(FineStatus), nullable=False, default=FineStatus.UNPAID)
-    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
-
-    loan = relationship("CirculationLoanModel", back_populates="fines")
-    transactions = relationship("LibraryFineTransactionModel", back_populates="fine",
-                                cascade="all, delete-orphan", lazy="select")
+    issue_id = Column(String, ForeignKey("library_issues.id"), nullable=False, index=True)
+    renewed_at = Column(DateTime, default=lambda: datetime.now(UTC).replace(tzinfo=None), nullable=False)
+    old_due_date = Column(Date, nullable=False)
+    new_due_date = Column(Date, nullable=False)
+    renewed_by = Column(String, nullable=False)
 
 
-class LibraryFineTransactionModel(Base):
-    """Immutable financial ledger for library fine creations, payments, waivers (CTO #2)."""
-    __tablename__ = "library_fine_transactions"
+class BookReservationDB(BaseEntity):
+    """Book reservation queue."""
+    __tablename__ = "library_reservations_v2"
 
-    id = Column(String, primary_key=True, default=lambda: str(uuid.uuid4()))
-    tenant_id = Column(String, nullable=False, index=True)
-    fine_id = Column(String, ForeignKey("library_fines.id"), nullable=False, index=True)
-    transaction_type = Column(SQLEnum(FineTransactionType), nullable=False)  # CREATED, PAYMENT, WAIVER, ADJUSTMENT
-    amount = Column(Float, nullable=False)
-    performed_by = Column(String, nullable=False)
-    timestamp = Column(DateTime, default=datetime.utcnow, nullable=False)
-    remarks = Column(Text, nullable=True)
-
-    fine = relationship("LibraryFineModel", back_populates="transactions")
+    book_id = Column(String, ForeignKey("library_books_v2.id"), nullable=False, index=True)
+    member_id = Column(String, nullable=False, index=True)
+    borrower_role = Column(String(50), default="STUDENT", nullable=False)
+    queue_position = Column(Integer, default=1, nullable=False)
+    status = Column(SQLEnum(ReservationStatus), default=ReservationStatus.PENDING, nullable=False)
+    reserved_at = Column(DateTime, default=lambda: datetime.now(UTC).replace(tzinfo=None), nullable=False)
+    expires_at = Column(DateTime, nullable=True)
+    auto_cancel_reason = Column(String(200), nullable=True)
 
 
-# ─────────────────────────────────────────────────────────────
-# 6. BookReservationModel (CTO #3 — reservation queue)
-# ─────────────────────────────────────────────────────────────
-class BookReservationModel(Base):
-    """Book reservation queue tracking position, notification, and expiration (CTO #3)."""
-    __tablename__ = "library_reservations"
+class BookFineDB(BaseEntity):
+    """Fine assessment record."""
+    __tablename__ = "library_fines_v2"
 
-    id = Column(String, primary_key=True, default=lambda: str(uuid.uuid4()))
-    tenant_id = Column(String, nullable=False, index=True)
-    book_id = Column(String, ForeignKey("library_books.id"), nullable=False, index=True)
-    borrower_id = Column(String, nullable=False, index=True)
-    borrower_role = Column(String, nullable=False)
-    queue_position = Column(Integer, nullable=False, default=1)   # CTO #3
-    status = Column(SQLEnum(ReservationStatus), nullable=False, default=ReservationStatus.PENDING)
-    reserved_at = Column(DateTime, default=datetime.utcnow, nullable=False)
-    notified_at = Column(DateTime, nullable=True)                 # CTO #3
-    reservation_expiry_at = Column(DateTime, nullable=True)      # CTO #3
-    auto_cancel_reason = Column(String, nullable=True)           # CTO #3
-
-    catalog = relationship("BookCatalogModel", back_populates="reservations")
+    issue_id = Column(String, ForeignKey("library_issues.id"), nullable=True, index=True)
+    member_id = Column(String, nullable=False, index=True)
+    amount = Column(Numeric(12, 2), nullable=False)
+    paid_amount = Column(Numeric(12, 2), default=0.0, nullable=False)
+    waived_amount = Column(Numeric(12, 2), default=0.0, nullable=False)
+    reason = Column(SQLEnum(FineReason), default=FineReason.OVERDUE, nullable=False)
+    status = Column(SQLEnum(FineStatus), default=FineStatus.UNPAID, nullable=False)
+    created_date = Column(Date, default=lambda: date.today(), nullable=False)
+    paid_at = Column(DateTime, nullable=True)
+    payment_reference = Column(String(100), nullable=True)
 
 
-# ─────────────────────────────────────────────────────────────
-# 7. BorrowerPolicyModel (CTO #7 — borrower rules)
-# ─────────────────────────────────────────────────────────────
-class BorrowerPolicyModel(Base):
-    """Configurable borrower policies per role and campus overrides (CTO #7)."""
-    __tablename__ = "library_borrower_policies"
+class LibraryStockVerificationDB(BaseEntity):
+    """Inventory audit & stock verification run."""
+    __tablename__ = "library_stock_verifications"
 
-    id = Column(String, primary_key=True, default=lambda: str(uuid.uuid4()))
-    tenant_id = Column(String, nullable=False, index=True)
-    campus_id = Column(String, nullable=True, index=True)        # Nullable for tenant default
-    borrower_role = Column(String, nullable=False, index=True)   # STUDENT, TEACHER, STAFF
-    max_books_allowed = Column(Integer, nullable=False, default=3)
-    loan_duration_days = Column(Integer, nullable=False, default=14)
-    daily_fine_rate = Column(Float, nullable=False, default=5.0)  # Rs/day overdue fine
-    max_renewals_allowed = Column(Integer, nullable=False, default=1)
-    grace_days = Column(Integer, nullable=False, default=0)
+    verification_code = Column(String(100), nullable=False, index=True)
+    status = Column(String(50), default="IN_PROGRESS", nullable=False)
+    total_scanned = Column(Integer, default=0, nullable=False)
+    missing_count = Column(Integer, default=0, nullable=False)
+    damaged_count = Column(Integer, default=0, nullable=False)
+    verified_by = Column(String, nullable=False)
+    completed_at = Column(DateTime, nullable=True)
+    notes = Column(Text, nullable=True)
 
 
-# ─────────────────────────────────────────────────────────────
-# 8. LibraryAuditModel (CTO #13)
-# ─────────────────────────────────────────────────────────────
-class LibraryAuditModel(Base):
-    """Immutable audit log for all library transactions."""
-    __tablename__ = "library_audits"
+class LibraryAuditDB(BaseEntity):
+    """Immutable audit trail for all library operations."""
+    __tablename__ = "library_audits_v2"
 
-    id = Column(String, primary_key=True, default=lambda: str(uuid.uuid4()))
-    tenant_id = Column(String, nullable=False, index=True)
-    event_type = Column(String, nullable=False)        # BOOK_ISSUED, BOOK_RETURNED, FINE_PAID, CLEARANCE_CHECKED
-    user_id = Column(String, nullable=False)
+    event_type = Column(String(100), nullable=False, index=True)
+    user_id = Column(String, nullable=False, index=True)
+    entity_name = Column(String(100), nullable=False)
+    entity_id = Column(String, nullable=False)
     details = Column(JSON, nullable=True)
-    timestamp = Column(DateTime, default=datetime.utcnow, nullable=False)
+    timestamp = Column(DateTime, default=lambda: datetime.now(UTC).replace(tzinfo=None), nullable=False)
+
+
+class LibrarySettingsDB(BaseEntity):
+    """Tenant-level library settings."""
+    __tablename__ = "library_settings"
+
+    max_issue_days_student = Column(Integer, default=14, nullable=False)
+    max_issue_days_teacher = Column(Integer, default=30, nullable=False)
+    daily_fine_rate = Column(Numeric(10, 2), default=5.0, nullable=False)
+    max_renewals_student = Column(Integer, default=1, nullable=False)
+    max_renewals_teacher = Column(Integer, default=3, nullable=False)
+    reservation_expiry_days = Column(Integer, default=3, nullable=False)
+    lost_book_fine_multiplier = Column(Numeric(5, 2), default=1.5, nullable=False)

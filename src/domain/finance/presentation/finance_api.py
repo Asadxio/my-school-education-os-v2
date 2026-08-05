@@ -7,13 +7,16 @@ from datetime import date
 from typing import List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 from decimal import Decimal
 from sqlalchemy.orm import Session
 
 from src.shared.events.outbox import SessionLocal
 from src.domain.finance.application.finance_service import FinanceService
-from src.domain.finance.infrastructure.models import PaymentMethod as PMEnum
+from src.domain.finance.infrastructure.models import PaymentMethod as PMEnum, ARInvoiceModel
+from src.domain.finance.application.reports import generate_invoice_pdf, generate_ar_summary_excel
+from src.shared.auth.dependencies import require_role
 
 router = APIRouter(prefix="/finance/v2", tags=["Finance Engine"])
 
@@ -26,7 +29,7 @@ def get_db():
         db.close()
 
 
-def get_svc(db: Session = Depends(get_db)) -> FinanceService:
+def get_svc(db: Session = Depends(get_db), claims: dict = Depends(require_role(["finance_admin", "accountant", "admin"]))) -> FinanceService:
     return FinanceService(db)
 
 
@@ -512,3 +515,29 @@ def income_expense(svc=Depends(get_svc)):
 @router.get("/reports/ar-summary")
 def ar_summary(svc=Depends(get_svc)):
     return svc.get_ar_summary()
+
+@router.get("/reports/invoices/{invoice_id}/pdf")
+def export_invoice_pdf(invoice_id: str, svc=Depends(get_svc)):
+    try:
+        invoice = svc._get_ar_invoice(invoice_id)
+        pdf_buf = generate_invoice_pdf(invoice)
+        return StreamingResponse(
+            pdf_buf,
+            media_type="application/pdf",
+            headers={"Content-Disposition": f"attachment; filename=invoice_{invoice.invoice_number}.pdf"}
+        )
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+@router.get("/reports/ar-summary/excel")
+def export_ar_summary_excel(svc=Depends(get_svc)):
+    try:
+        invoices = svc.db.query(ARInvoiceModel).all()
+        excel_buf = generate_ar_summary_excel(invoices)
+        return StreamingResponse(
+            excel_buf,
+            media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            headers={"Content-Disposition": "attachment; filename=ar_summary.xlsx"}
+        )
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=str(e))

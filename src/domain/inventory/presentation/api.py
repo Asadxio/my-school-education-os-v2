@@ -1,363 +1,399 @@
 """
-Phase 3E-D: Inventory Management Engine – REST API (32 endpoints)
+Phase 3.3 — Milestone 12: Inventory, Procurement & Asset Management Engine
+REST API Router (/api/v1/inventory)
+
+RBAC Protected:
+  - Super Admin, Admin, Inventory Manager, Store Keeper, Procurement Manager, Principal, Finance Manager
+Tenant Resolution:
+  - Exclusively resolved via TenantContext / JWT claims (never accepted from request payload)
 """
 
-from datetime import date
+from datetime import date, datetime
 from typing import List, Optional
+from pydantic import BaseModel, Field
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 
-from fastapi import APIRouter, Depends, HTTPException, Query
-from sqlalchemy.orm import Session
+from src.shared.auth.dependencies import require_auth, require_role
+from src.shared.auth.tenant import TenantContext, UserContext
+from src.shared.unit_of_work import UnitOfWork
 
-from src.shared.events.outbox import SessionLocal
-from src.domain.inventory.application.services import InventoryService
-from src.domain.inventory.presentation.schemas import (
-    VendorCreateRequest, VendorBlacklistRequest, VendorResponse,
-    StoreCreateRequest, StoreResponse,
-    ItemCreateRequest, ItemResponse,
-    StockLedgerResponse,
-    AssetRegisterRequest, AssetIssueRequest, AssetReturnRequest,
-    AssetDisposeRequest, AssetResponse, AssetIssueResponse, DepreciationResponse,
-    POCreateRequest, POApproveRequest, PORejectRequest, POResponse,
-    GRNCreateRequest, GRNAcceptRequest, GRNResponse,
-    ConsumableIssueRequest, ConsumableReturnRequest, StockMovementResponse,
-    StoreTransferCreateRequest, TransferDispatchRequest, StoreTransferResponse,
-    AuditCreateRequest, AuditCountRequest, AuditCompleteRequest, StockAuditResponse,
-    ValuationResponse, POSummaryResponse, AssetSummaryResponse,
+from src.domain.inventory.application.inventory_service import (
+    SupplierService, ProcurementService, InventoryService, WarehouseService,
+    StockLedgerService, TransferService, AdjustmentService, AssetService,
+    AllocationService, MaintenanceService, DepreciationService, DisposalService,
+    VerificationService, AnalyticsService, BarcodeQrService
 )
 
-router = APIRouter(prefix="/inventory", tags=["Inventory"])
+router = APIRouter(prefix="/api/v1/inventory", tags=["Inventory Engine V1"])
 
 
-def get_db():
-    db = SessionLocal()
-    try:
-        yield db
-    finally:
-        db.close()
+def get_uow() -> UnitOfWork:
+    return UnitOfWork()
 
 
-def get_svc(db: Session = Depends(get_db)) -> InventoryService:
-    return InventoryService(db)
+def get_current_claims(claims: dict = Depends(require_auth)) -> dict:
+    tenant_id = claims.get("tenant_id") or TenantContext.get_tenant_id()
+    if tenant_id:
+        TenantContext.set_tenant_id(tenant_id)
+    user_id = claims.get("sub") or claims.get("user_id") or UserContext.get_user_id()
+    if user_id:
+        UserContext.set_user_id(user_id)
+    return claims
 
 
-# ── Vendors ───────────────────────────────────────────────────────────────────
+# ── SCHEMAS ───────────────────────────────────────────────────────────────────
 
-@router.post("/vendors", response_model=VendorResponse, status_code=201)
-def create_vendor(payload: VendorCreateRequest, svc=Depends(get_svc)):
-    return svc.create_vendor(payload.model_dump())
-
-
-@router.get("/vendors", response_model=List[VendorResponse])
-def list_vendors(svc=Depends(get_svc)):
-    return svc.list_vendors()
+class CreateSupplierRequest(BaseModel):
+    supplier_name: str
+    supplier_code: str
+    contact_person: Optional[str] = None
+    email: Optional[str] = None
+    phone: Optional[str] = None
 
 
-@router.get("/vendors/{vendor_id}", response_model=VendorResponse)
-def get_vendor(vendor_id: str, svc=Depends(get_svc)):
-    obj = svc.get_vendor(vendor_id)
-    if not obj:
-        raise HTTPException(404, "Vendor not found")
-    return obj
+class CreateRequisitionRequest(BaseModel):
+    requisition_number: str
+    requested_by: str
+    department_id: Optional[str] = None
+    remarks: Optional[str] = None
 
 
-@router.post("/vendors/{vendor_id}/blacklist", response_model=VendorResponse)
-def blacklist_vendor(vendor_id: str, payload: VendorBlacklistRequest, svc=Depends(get_svc)):
-    try:
-        return svc.blacklist_vendor(vendor_id, payload.reason)
-    except ValueError as e:
-        raise HTTPException(400, str(e))
+class CreatePORequest(BaseModel):
+    po_number: str
+    supplier_id: str
+    requisition_id: Optional[str] = None
+    total_amount: float = 0.0
 
 
-# ── Stores ────────────────────────────────────────────────────────────────────
-
-@router.post("/stores", response_model=StoreResponse, status_code=201)
-def create_store(payload: StoreCreateRequest, svc=Depends(get_svc)):
-    return svc.create_store(payload.model_dump())
-
-
-@router.get("/stores", response_model=List[StoreResponse])
-def list_stores(svc=Depends(get_svc)):
-    return svc.list_stores()
-
-
-# ── Item Master ───────────────────────────────────────────────────────────────
-
-@router.post("/items", response_model=ItemResponse, status_code=201)
-def create_item(payload: ItemCreateRequest, svc=Depends(get_svc)):
-    return svc.create_item(payload.model_dump())
+class ProcessGRNRequest(BaseModel):
+    grn_number: str
+    po_id: str
+    supplier_id: str
+    received_by: str
+    item_id: str
+    quantity_received: float
+    unit_cost: float
+    warehouse_id: str
 
 
-@router.get("/items", response_model=List[ItemResponse])
-def list_items(
-    item_type: Optional[str] = Query(None),
-    svc=Depends(get_svc),
+class CreateItemRequest(BaseModel):
+    item_name: str
+    item_code: str
+    category_id: Optional[str] = None
+    unit_cost: float = 0.0
+    reorder_level: float = 10.0
+    item_type: str = "CONSUMABLE"
+
+
+class CreateWarehouseRequest(BaseModel):
+    warehouse_name: str
+    warehouse_code: str
+    location: Optional[str] = None
+
+
+class TransferStockRequest(BaseModel):
+    item_id: str
+    from_warehouse_id: str
+    to_warehouse_id: str
+    quantity: float
+
+
+class AdjustStockRequest(BaseModel):
+    item_id: str
+    warehouse_id: str
+    adjusted_quantity: float
+    reason: str
+
+
+class CreateAssetCategoryRequest(BaseModel):
+    category_name: str
+    category_code: str
+    depreciation_rate_pct: float = 10.0
+
+
+class CreateAssetRequest(BaseModel):
+    asset_tag: str
+    asset_name: str
+    purchase_cost: float
+    category_id: Optional[str] = None
+    serial_number: Optional[str] = None
+
+
+class AllocateAssetRequest(BaseModel):
+    asset_id: str
+    allocated_to_type: str = "STAFF"
+    allocated_to_id: str
+
+
+class RecordMaintenanceRequest(BaseModel):
+    asset_id: str
+    maintenance_type: str
+    scheduled_date: date
+    cost: float = 0.0
+
+
+class CalculateDepreciationRequest(BaseModel):
+    asset_id: str
+    depreciation_rate_pct: float = 10.0
+
+
+class DisposeAssetRequest(BaseModel):
+    asset_id: str
+    disposal_reason: str
+    sale_amount: float = 0.0
+
+
+class ConductVerificationRequest(BaseModel):
+    verified_by: str
+    total_assets_verified: int
+    discrepancies_count: int = 0
+    notes: Optional[str] = None
+
+
+# ── ENDPOINTS ─────────────────────────────────────────────────────────────────
+
+# 1. SUPPLIERS
+
+@router.post("/suppliers", response_model=dict, status_code=status.HTTP_201_CREATED)
+def create_supplier(
+    payload: CreateSupplierRequest,
+    uow: UnitOfWork = Depends(get_uow),
+    claims: dict = Depends(require_role(["Super Admin", "admin", "Procurement Manager", "Inventory Manager"]))
 ):
-    return svc.list_items(item_type)
+    svc = SupplierService(uow)
+    return svc.create_supplier(payload.supplier_name, payload.supplier_code, payload.contact_person, payload.email, payload.phone)
 
 
-@router.get("/items/low-stock", response_model=List[ItemResponse])
-def low_stock_items(svc=Depends(get_svc)):
-    return svc.list_low_stock_items()
+@router.get("/suppliers", response_model=List[dict])
+def list_suppliers(
+    uow: UnitOfWork = Depends(get_uow),
+    claims: dict = Depends(get_current_claims)
+):
+    svc = SupplierService(uow)
+    return svc.list_suppliers()
 
 
-@router.get("/items/barcode/{barcode}", response_model=ItemResponse)
-def item_by_barcode(barcode: str, svc=Depends(get_svc)):
-    obj = svc.get_item_by_barcode(barcode)
-    if not obj:
-        raise HTTPException(404, "Item not found for barcode")
-    return obj
+# 2. PROCUREMENT (REQUISITIONS, PO, GRN)
+
+@router.post("/requisitions", response_model=dict, status_code=status.HTTP_201_CREATED)
+def create_requisition(
+    payload: CreateRequisitionRequest,
+    uow: UnitOfWork = Depends(get_uow),
+    claims: dict = Depends(require_role(["Super Admin", "admin", "Procurement Manager", "Inventory Manager"]))
+):
+    svc = ProcurementService(uow)
+    return svc.create_requisition(payload.requisition_number, payload.requested_by, payload.department_id, payload.remarks)
 
 
-@router.get("/items/{item_id}", response_model=ItemResponse)
-def get_item(item_id: str, svc=Depends(get_svc)):
-    obj = svc.get_item(item_id)
-    if not obj:
-        raise HTTPException(404, "Item not found")
-    return obj
+@router.post("/purchase-orders", response_model=dict, status_code=status.HTTP_201_CREATED)
+def create_purchase_order(
+    payload: CreatePORequest,
+    uow: UnitOfWork = Depends(get_uow),
+    claims: dict = Depends(require_role(["Super Admin", "admin", "Procurement Manager", "Inventory Manager"]))
+):
+    svc = ProcurementService(uow)
+    return svc.create_purchase_order(payload.po_number, payload.supplier_id, payload.requisition_id, payload.total_amount)
 
 
-# ── Stock Ledger ──────────────────────────────────────────────────────────────
-
-@router.get("/stock/{store_id}", response_model=List[StockLedgerResponse])
-def store_stock(store_id: str, svc=Depends(get_svc)):
-    return svc.list_store_stock(store_id)
-
-
-@router.get("/stock/{store_id}/{item_id}", response_model=StockLedgerResponse)
-def item_stock(store_id: str, item_id: str, svc=Depends(get_svc)):
-    obj = svc.get_stock(store_id, item_id)
-    if not obj:
-        raise HTTPException(404, "Stock record not found")
-    return obj
-
-
-# ── Assets ────────────────────────────────────────────────────────────────────
-
-@router.post("/assets", response_model=AssetResponse, status_code=201)
-def register_asset(payload: AssetRegisterRequest, svc=Depends(get_svc)):
-    return svc.register_asset(payload.model_dump())
-
-
-@router.post("/assets/{asset_id}/issue", response_model=AssetIssueResponse)
-def issue_asset(asset_id: str, payload: AssetIssueRequest, svc=Depends(get_svc)):
+@router.post("/goods-receipt", response_model=dict, status_code=status.HTTP_201_CREATED)
+def process_goods_receipt(
+    payload: ProcessGRNRequest,
+    uow: UnitOfWork = Depends(get_uow),
+    claims: dict = Depends(require_role(["Super Admin", "admin", "Store Keeper", "Inventory Manager"]))
+):
+    svc = ProcurementService(uow)
     try:
-        return svc.issue_asset(
-            asset_id=asset_id,
-            issued_to_id=payload.issued_to_id,
-            issued_to_type=payload.issued_to_type,
-            issued_by=payload.issued_by,
-            expected_return_date=payload.expected_return_date,
-            condition_at_issue=payload.condition_at_issue.value if payload.condition_at_issue else None,
-        )
-    except ValueError as e:
-        raise HTTPException(400, str(e))
-
-
-@router.post("/assets/{asset_id}/return", response_model=AssetIssueResponse)
-def return_asset(asset_id: str, payload: AssetReturnRequest, svc=Depends(get_svc)):
-    try:
-        return svc.return_asset(
-            asset_id=asset_id,
+        return svc.process_goods_receipt(
+            grn_number=payload.grn_number,
+            po_id=payload.po_id,
+            supplier_id=payload.supplier_id,
             received_by=payload.received_by,
-            condition_at_return=payload.condition_at_return.value if payload.condition_at_return else None,
-            return_remarks=payload.return_remarks,
-        )
-    except ValueError as e:
-        raise HTTPException(400, str(e))
-
-
-@router.post("/assets/{asset_id}/dispose", response_model=AssetResponse)
-def dispose_asset(asset_id: str, payload: AssetDisposeRequest, svc=Depends(get_svc)):
-    try:
-        from decimal import Decimal
-        proceeds = Decimal(str(payload.disposal_proceeds)) if payload.disposal_proceeds else None
-        return svc.dispose_asset(
-            asset_id=asset_id,
-            disposal_reason=payload.disposal_reason,
-            disposal_proceeds=proceeds,
-            performed_by=payload.performed_by,
-        )
-    except ValueError as e:
-        raise HTTPException(400, str(e))
-
-
-@router.post("/assets/{asset_id}/depreciate", response_model=DepreciationResponse)
-def depreciate_asset(asset_id: str, svc=Depends(get_svc)):
-    try:
-        return svc.compute_depreciation(asset_id)
-    except ValueError as e:
-        raise HTTPException(400, str(e))
-
-
-# ── Purchase Orders ───────────────────────────────────────────────────────────
-
-@router.post("/purchase-orders", response_model=POResponse, status_code=201)
-def create_po(payload: POCreateRequest, svc=Depends(get_svc)):
-    data = payload.model_dump(exclude={"line_items"})
-    lines = [li.model_dump() for li in payload.line_items]
-    return svc.create_purchase_order(data, lines)
-
-
-@router.get("/purchase-orders", response_model=List[POResponse])
-def list_pos(status: Optional[str] = Query(None), svc=Depends(get_svc)):
-    return svc.list_purchase_orders(status)
-
-
-@router.post("/purchase-orders/{po_id}/submit", response_model=POResponse)
-def submit_po(po_id: str, svc=Depends(get_svc)):
-    try:
-        return svc.submit_po(po_id)
-    except ValueError as e:
-        raise HTTPException(400, str(e))
-
-
-@router.post("/purchase-orders/{po_id}/approve", response_model=POResponse)
-def approve_po(po_id: str, payload: POApproveRequest, svc=Depends(get_svc)):
-    try:
-        return svc.approve_po(po_id, payload.approved_by)
-    except ValueError as e:
-        raise HTTPException(400, str(e))
-
-
-@router.post("/purchase-orders/{po_id}/reject", response_model=POResponse)
-def reject_po(po_id: str, payload: PORejectRequest, svc=Depends(get_svc)):
-    try:
-        return svc.reject_po(po_id, payload.reason)
-    except ValueError as e:
-        raise HTTPException(400, str(e))
-
-
-# ── GRN ───────────────────────────────────────────────────────────────────────
-
-@router.post("/purchase-orders/{po_id}/grn", response_model=GRNResponse, status_code=201)
-def create_grn(po_id: str, payload: GRNCreateRequest, svc=Depends(get_svc)):
-    data = payload.model_dump(exclude={"line_items"})
-    lines = [li.model_dump() for li in payload.line_items]
-    try:
-        return svc.create_grn(po_id, data, lines)
-    except ValueError as e:
-        raise HTTPException(400, str(e))
-
-
-@router.post("/grn/{grn_id}/accept", response_model=GRNResponse)
-def accept_grn(grn_id: str, payload: GRNAcceptRequest, svc=Depends(get_svc)):
-    try:
-        return svc.accept_grn(grn_id, payload.inspected_by, payload.remarks)
-    except ValueError as e:
-        raise HTTPException(400, str(e))
-
-
-# ── Consumable Issue/Return ────────────────────────────────────────────────────
-
-@router.post("/consumables/issue", response_model=StockMovementResponse, status_code=201)
-def issue_consumable(payload: ConsumableIssueRequest, svc=Depends(get_svc)):
-    try:
-        return svc.issue_consumable(
-            store_id=payload.store_id,
             item_id=payload.item_id,
-            quantity=payload.quantity,
-            issued_to_id=payload.issued_to_id,
-            issued_to_type=payload.issued_to_type,
-            performed_by=payload.performed_by,
-            remarks=payload.remarks,
+            quantity_received=payload.quantity_received,
+            unit_cost=payload.unit_cost,
+            warehouse_id=payload.warehouse_id
         )
     except ValueError as e:
-        raise HTTPException(400, str(e))
+        raise HTTPException(status_code=400, detail=str(e))
 
 
-@router.post("/consumables/return", response_model=StockMovementResponse, status_code=201)
-def return_consumable(payload: ConsumableReturnRequest, svc=Depends(get_svc)):
-    return svc.return_consumable(
-        store_id=payload.store_id,
-        item_id=payload.item_id,
-        quantity=payload.quantity,
-        returned_by=payload.returned_by,
-        remarks=payload.remarks,
-    )
+# 3. INVENTORY ITEMS & WAREHOUSES
+
+@router.post("/items", response_model=dict, status_code=status.HTTP_201_CREATED)
+def create_item(
+    payload: CreateItemRequest,
+    uow: UnitOfWork = Depends(get_uow),
+    claims: dict = Depends(require_role(["Super Admin", "admin", "Inventory Manager"]))
+):
+    svc = InventoryService(uow)
+    return svc.create_item(payload.item_name, payload.item_code, payload.category_id, payload.unit_cost, payload.reorder_level, payload.item_type)
 
 
-@router.get("/movements/{item_id}", response_model=List[StockMovementResponse])
-def item_movements(item_id: str, svc=Depends(get_svc)):
-    return svc.get_stock_movements(item_id)
+@router.get("/items", response_model=List[dict])
+def list_items(
+    uow: UnitOfWork = Depends(get_uow),
+    claims: dict = Depends(get_current_claims)
+):
+    svc = InventoryService(uow)
+    return svc.list_items()
 
 
-# ── Store Transfers ───────────────────────────────────────────────────────────
-
-@router.post("/transfers", response_model=StoreTransferResponse, status_code=201)
-def create_transfer(payload: StoreTransferCreateRequest, svc=Depends(get_svc)):
-    lines = [li.model_dump() for li in payload.line_items]
-    return svc.create_store_transfer(
-        from_store_id=payload.from_store_id,
-        to_store_id=payload.to_store_id,
-        transfer_number=payload.transfer_number,
-        requested_by=payload.requested_by,
-        line_items=lines,
-    )
+@router.post("/warehouses", response_model=dict, status_code=status.HTTP_201_CREATED)
+def create_warehouse(
+    payload: CreateWarehouseRequest,
+    uow: UnitOfWork = Depends(get_uow),
+    claims: dict = Depends(require_role(["Super Admin", "admin", "Inventory Manager"]))
+):
+    svc = WarehouseService(uow)
+    return svc.create_warehouse(payload.warehouse_name, payload.warehouse_code, payload.location)
 
 
-@router.post("/transfers/{transfer_id}/dispatch", response_model=StoreTransferResponse)
-def dispatch_transfer(transfer_id: str, payload: TransferDispatchRequest, svc=Depends(get_svc)):
+@router.get("/warehouses", response_model=List[dict])
+def list_warehouses(
+    uow: UnitOfWork = Depends(get_uow),
+    claims: dict = Depends(get_current_claims)
+):
+    svc = WarehouseService(uow)
+    return svc.list_warehouses()
+
+
+# 4. TRANSFERS & ADJUSTMENTS
+
+@router.post("/transfers", response_model=dict, status_code=status.HTTP_201_CREATED)
+def transfer_stock(
+    payload: TransferStockRequest,
+    uow: UnitOfWork = Depends(get_uow),
+    claims: dict = Depends(require_role(["Super Admin", "admin", "Store Keeper", "Inventory Manager"]))
+):
+    svc = TransferService(uow)
     try:
-        return svc.dispatch_transfer(transfer_id, payload.approved_by)
+        return svc.transfer_stock(payload.item_id, payload.from_warehouse_id, payload.to_warehouse_id, payload.quantity)
     except ValueError as e:
-        raise HTTPException(400, str(e))
+        raise HTTPException(status_code=400, detail=str(e))
 
 
-@router.post("/transfers/{transfer_id}/receive", response_model=StoreTransferResponse)
-def receive_transfer(transfer_id: str, svc=Depends(get_svc)):
+@router.post("/adjustments", response_model=dict, status_code=status.HTTP_201_CREATED)
+def adjust_stock(
+    payload: AdjustStockRequest,
+    uow: UnitOfWork = Depends(get_uow),
+    claims: dict = Depends(require_role(["Super Admin", "admin", "Inventory Manager"]))
+):
+    svc = AdjustmentService(uow)
     try:
-        return svc.receive_transfer(transfer_id)
+        return svc.adjust_stock(payload.item_id, payload.warehouse_id, payload.adjusted_quantity, payload.reason)
     except ValueError as e:
-        raise HTTPException(400, str(e))
+        raise HTTPException(status_code=400, detail=str(e))
 
 
-# ── Stock Audits ──────────────────────────────────────────────────────────────
+# 5. FIXED ASSETS, ALLOCATIONS, MAINTENANCE, DEPRECIATION & DISPOSAL
 
-@router.post("/audits", response_model=StockAuditResponse, status_code=201)
-def create_audit(payload: AuditCreateRequest, svc=Depends(get_svc)):
-    return svc.create_stock_audit(
-        store_id=payload.store_id,
-        audit_number=payload.audit_number,
-        scheduled_date=payload.scheduled_date or date.today(),
-        conducted_by=payload.conducted_by,
-    )
+@router.post("/asset-categories", response_model=dict, status_code=status.HTTP_201_CREATED)
+def create_asset_category(
+    payload: CreateAssetCategoryRequest,
+    uow: UnitOfWork = Depends(get_uow),
+    claims: dict = Depends(require_role(["Super Admin", "admin", "Inventory Manager"]))
+):
+    svc = AssetService(uow)
+    return svc.create_asset_category(payload.category_name, payload.category_code, payload.depreciation_rate_pct)
 
 
-@router.post("/audits/{audit_id}/count", response_model=dict)
-def record_count(audit_id: str, payload: AuditCountRequest, svc=Depends(get_svc)):
+@router.post("/assets", response_model=dict, status_code=status.HTTP_201_CREATED)
+def create_asset(
+    payload: CreateAssetRequest,
+    uow: UnitOfWork = Depends(get_uow),
+    claims: dict = Depends(require_role(["Super Admin", "admin", "Inventory Manager"]))
+):
+    svc = AssetService(uow)
     try:
-        line = svc.record_physical_count(audit_id, payload.item_id, payload.physical_quantity)
-        return {
-            "audit_id": audit_id,
-            "item_id": payload.item_id,
-            "system_quantity": float(line.system_quantity),
-            "physical_quantity": float(line.physical_quantity),
-            "variance": float(line.variance),
-        }
+        return svc.create_asset(payload.asset_tag, payload.asset_name, payload.purchase_cost, payload.category_id, payload.serial_number)
     except ValueError as e:
-        raise HTTPException(400, str(e))
+        raise HTTPException(status_code=400, detail=str(e))
 
 
-@router.post("/audits/{audit_id}/complete", response_model=StockAuditResponse)
-def complete_audit(audit_id: str, payload: AuditCompleteRequest, svc=Depends(get_svc)):
+@router.get("/assets", response_model=List[dict])
+def list_assets(
+    uow: UnitOfWork = Depends(get_uow),
+    claims: dict = Depends(get_current_claims)
+):
+    svc = AssetService(uow)
+    return svc.list_assets()
+
+
+@router.post("/assets/allocations", response_model=dict, status_code=status.HTTP_201_CREATED)
+def allocate_asset(
+    payload: AllocateAssetRequest,
+    uow: UnitOfWork = Depends(get_uow),
+    claims: dict = Depends(require_role(["Super Admin", "admin", "Inventory Manager", "Store Keeper"]))
+):
+    svc = AllocationService(uow)
     try:
-        return svc.complete_audit(audit_id, payload.approved_by)
+        return svc.allocate_asset(payload.asset_id, payload.allocated_to_type, payload.allocated_to_id)
     except ValueError as e:
-        raise HTTPException(400, str(e))
+        raise HTTPException(status_code=400, detail=str(e))
 
 
-# ── Analytics ─────────────────────────────────────────────────────────────────
-
-@router.get("/analytics/valuation", response_model=ValuationResponse)
-def inventory_valuation(svc=Depends(get_svc)):
-    return svc.get_inventory_valuation()
-
-
-@router.get("/analytics/purchase-orders", response_model=POSummaryResponse)
-def po_summary(svc=Depends(get_svc)):
-    return svc.get_po_summary()
+@router.post("/assets/maintenance", response_model=dict, status_code=status.HTTP_201_CREATED)
+def record_maintenance(
+    payload: RecordMaintenanceRequest,
+    uow: UnitOfWork = Depends(get_uow),
+    claims: dict = Depends(require_role(["Super Admin", "admin", "Inventory Manager", "Store Keeper"]))
+):
+    svc = MaintenanceService(uow)
+    return svc.record_maintenance(payload.asset_id, payload.maintenance_type, payload.scheduled_date, payload.cost)
 
 
-@router.get("/analytics/assets", response_model=AssetSummaryResponse)
-def asset_summary(svc=Depends(get_svc)):
-    return svc.get_asset_summary()
+@router.post("/assets/depreciation", response_model=dict)
+def calculate_depreciation(
+    payload: CalculateDepreciationRequest,
+    uow: UnitOfWork = Depends(get_uow),
+    claims: dict = Depends(require_role(["Super Admin", "admin", "Finance Manager", "Inventory Manager"]))
+):
+    svc = DepreciationService(uow)
+    try:
+        return svc.calculate_depreciation(payload.asset_id, payload.depreciation_rate_pct)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+
+@router.post("/assets/disposal", response_model=dict)
+def dispose_asset(
+    payload: DisposeAssetRequest,
+    uow: UnitOfWork = Depends(get_uow),
+    claims: dict = Depends(require_role(["Super Admin", "admin", "Inventory Manager", "Finance Manager"]))
+):
+    svc = DisposalService(uow)
+    try:
+        return svc.dispose_asset(payload.asset_id, payload.disposal_reason, payload.sale_amount)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+
+# 6. VERIFICATION, ANALYTICS & BARCODE / QR
+
+@router.post("/verification", response_model=dict, status_code=status.HTTP_201_CREATED)
+def conduct_stock_verification(
+    payload: ConductVerificationRequest,
+    uow: UnitOfWork = Depends(get_uow),
+    claims: dict = Depends(require_role(["Super Admin", "admin", "Inventory Manager"]))
+):
+    svc = VerificationService(uow)
+    return svc.conduct_stock_verification(payload.verified_by, payload.total_assets_verified, payload.discrepancies_count, payload.notes)
+
+
+@router.get("/analytics/dashboard", response_model=dict)
+def get_analytics_dashboard(
+    uow: UnitOfWork = Depends(get_uow),
+    claims: dict = Depends(require_role(["Super Admin", "admin", "Inventory Manager", "Finance Manager", "Principal"]))
+):
+    svc = AnalyticsService(uow)
+    return svc.get_dashboard_analytics()
+
+
+@router.get("/scan", response_model=dict)
+def scan_code(
+    q: str = Query(..., description="Barcode, QR Code, Item Code, or Asset Tag"),
+    uow: UnitOfWork = Depends(get_uow),
+    claims: dict = Depends(get_current_claims)
+):
+    svc = BarcodeQrService(uow)
+    return svc.scan_code(q)

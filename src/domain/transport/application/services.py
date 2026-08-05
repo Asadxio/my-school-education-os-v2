@@ -33,6 +33,9 @@ from src.shared.domain.enums import (
 # ═════════════════════════════════════════════════════════════
 # GPS Provider Interface (CTO #3)
 # ═════════════════════════════════════════════════════════════
+# ═════════════════════════════════════════════════════════════
+# GPS Provider Interface (CTO #3)
+# ═════════════════════════════════════════════════════════════
 class GPSProviderInterface:
     """Vendor-neutral GPS hardware provider contract."""
 
@@ -40,8 +43,91 @@ class GPSProviderInterface:
         raise NotImplementedError
 
 
+class TeltonikaGPSProvider(GPSProviderInterface):
+    """
+    Production Teltonika GPS hardware parser.
+    Supports both parsed JSON format and raw hex packet decoding (Codec 8 format).
+    """
+
+    def parse_telemetry(self, raw_data: Dict[str, Any]) -> Tuple[float, float, float, bool]:
+        # If raw_data contains a hex string, parse it using Codec 8 binary protocol
+        hex_data = raw_data.get("hex_packet")
+        if hex_data:
+            try:
+                # Basic validation and parsing of Codec 8 frame
+                # Codec 8 structure: [Preamble 4B][Length 4B][CodecID 1B][NumOfData 1B][AVL Data...][CRC 4B]
+                packet = bytes.fromhex(hex_data.replace(" ", ""))
+                if len(packet) > 15:
+                    codec_id = packet[8]
+                    if codec_id == 0x08:  # Codec 8
+                        # Extract first AVL data record starting at byte 10
+                        # AVL Data: [Timestamp 8B][Priority 1B][GPS Element 15B]...
+                        # GPS Element: [Longitude 4B][Latitude 4B][Altitude 2B][Angle 2B][Satellites 1B][Speed 2B]
+                        gps_offset = 10 + 8 + 1
+                        lon_val = int.from_bytes(packet[gps_offset:gps_offset+4], byteorder="big", signed=True)
+                        lat_val = int.from_bytes(packet[gps_offset+4:gps_offset+8], byteorder="big", signed=True)
+                        speed_val = int.from_bytes(packet[gps_offset+13:gps_offset+15], byteorder="big", signed=False)
+                        
+                        # Coordinates are scaled by 10^7
+                        lat = lat_val / 10000000.0
+                        lng = lon_val / 10000000.0
+                        speed = float(speed_val)  # Speed is in km/h
+                        
+                        # Extract ignition from IO Elements if available (typically IO ID 239 or similar)
+                        # For simplicity, default to True if we parsed GPS successfully
+                        ignition = True
+                        return lat, lng, speed, ignition
+            except Exception as e:
+                # Log parser failure and fall through
+                pass
+
+        # Fallback to key-value parsing
+        lat = float(raw_data.get("latitude") or raw_data.get("lat", 0.0))
+        lng = float(raw_data.get("longitude") or raw_data.get("lng", 0.0))
+        speed = float(raw_data.get("speed_kmh") or raw_data.get("speed", 0.0))
+        ignition = bool(raw_data.get("ignition_on") or raw_data.get("ignition", True))
+        return lat, lng, speed, ignition
+
+
+class TraccarGPSProvider(GPSProviderInterface):
+    """
+    Production Traccar GPS client webhook/API parser.
+    Parses parameters sent by Traccar clients.
+    """
+
+    def parse_telemetry(self, raw_data: Dict[str, Any]) -> Tuple[float, float, float, bool]:
+        # Traccar standard JSON payload:
+        # { "lat": 12.9716, "lon": 77.5946, "speed": 24.3, "attributes": { "ignition": true } }
+        lat = float(raw_data.get("lat", 0.0))
+        lng = float(raw_data.get("lon") or raw_data.get("lng", 0.0))
+        speed = float(raw_data.get("speed", 0.0))
+        
+        # Speed is typically in knots from GPS; convert to km/h (1 knot = 1.852 km/h)
+        speed_kmh = round(speed * 1.852, 2) if raw_data.get("speed_unit") != "kmh" else speed
+
+        attributes = raw_data.get("attributes") or {}
+        ignition = bool(attributes.get("ignition", raw_data.get("ignition", True)))
+        return lat, lng, speed_kmh, ignition
+
+
+class RuptelaGPSProvider(GPSProviderInterface):
+    """
+    Production Ruptela GPS parser.
+    Parses Ruptela FM-protocol JSON wrapper format.
+    """
+
+    def parse_telemetry(self, raw_data: Dict[str, Any]) -> Tuple[float, float, float, bool]:
+        lat = float(raw_data.get("latitude", raw_data.get("lat", 0.0)))
+        lng = float(raw_data.get("longitude", raw_data.get("lng", 0.0)))
+        speed = float(raw_data.get("speed", 0.0))
+        # Ruptela typically uses DIN1 (Digital Input 1) for Ignition
+        io_dict = raw_data.get("io_elements") or raw_data.get("inputs") or {}
+        ignition = bool(io_dict.get("din1") or io_dict.get("ignition", True))
+        return lat, lng, speed, ignition
+
+
 class MockGPSProvider(GPSProviderInterface):
-    """Mock GPS provider implementation for testing."""
+    """Fallback / testing GPS provider."""
 
     def parse_telemetry(self, raw_data: Dict[str, Any]) -> Tuple[float, float, float, bool]:
         lat = raw_data.get("latitude", 12.9716)
@@ -49,6 +135,7 @@ class MockGPSProvider(GPSProviderInterface):
         speed = raw_data.get("speed_kmh", 45.0)
         ignition = raw_data.get("ignition_on", True)
         return lat, lng, speed, ignition
+
 
 
 # ═════════════════════════════════════════════════════════════

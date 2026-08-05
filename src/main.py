@@ -27,6 +27,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from src.domain.lms.presentation.api import router as lms_router
 from src.domain.transport.presentation.api import router as transport_router
 from src.domain.hostel.presentation.api import router as hostel_router
+from src.domain.hrms.presentation.api import router as hrms_router
 from src.domain.admissions.presentation.api import router as admissions_router
 from src.domain.students.presentation.api import router as students_router
 from src.domain.academics.presentation.api import router as academics_router
@@ -36,9 +37,11 @@ from src.domain.attendance.presentation.api import router as attendance_router
 from src.domain.timetable.presentation.api import router as timetable_router
 from src.domain.examination.presentation.api import router as examination_router
 from src.domain.communication.presentation.api import router as communication_router
+from src.domain.communication.presentation.portal_api import router as portal_router
 from src.domain.library.presentation.api import router as library_router
 from src.domain.inventory.presentation.api import router as inventory_router
 from src.domain.finance.presentation.finance_api import router as finance_engine_router
+from src.domain.finance.presentation.hardening_api import router as finance_hardening_router
 from src.domain.analytics.presentation.intelligence_api import router as intelligence_router
 from src.domain.onboarding.presentation.api import router as onboarding_router
 from src.domain.billing.presentation.api import router as billing_router
@@ -50,6 +53,9 @@ from src.domain.crm.presentation.api import router as crm_router
 from src.domain.integrations.presentation.api import router as integrations_router, webhook_router
 from src.domain.ai.presentation.routes import router as ai_router
 from src.domain.auth.presentation.api import router as auth_router
+from src.domain.automation.presentation.api import router as automation_router
+from src.domain.bi.presentation.api import router as bi_router
+from src.domain.platform.presentation.api import router as platform_router
 
 
 # ── Application ─────────────────────────────────────────────────────────────
@@ -104,6 +110,7 @@ app.add_middleware(
 app.include_router(lms_router)
 app.include_router(transport_router)
 app.include_router(hostel_router)
+app.include_router(hrms_router)
 app.include_router(admissions_router)
 app.include_router(students_router)
 app.include_router(academics_router)
@@ -113,9 +120,11 @@ app.include_router(attendance_router)
 app.include_router(timetable_router)
 app.include_router(examination_router)
 app.include_router(communication_router)
+app.include_router(portal_router)
 app.include_router(library_router)
 app.include_router(inventory_router)
 app.include_router(finance_engine_router)
+app.include_router(finance_hardening_router)
 app.include_router(intelligence_router)
 app.include_router(onboarding_router)
 app.include_router(billing_router)
@@ -128,6 +137,9 @@ app.include_router(integrations_router)
 app.include_router(webhook_router)
 app.include_router(ai_router)
 app.include_router(auth_router)
+app.include_router(automation_router)
+app.include_router(bi_router)
+app.include_router(platform_router)
 
 
 

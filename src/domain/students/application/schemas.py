@@ -11,6 +11,18 @@ class StudentCreate(BaseModel):
     user_id: Optional[str] = None
     admission_number: Optional[str] = None
     roll_number: Optional[str] = None
+    registration_number: Optional[str] = None
+    rfid_card_id: Optional[str] = None
+    barcode_id: Optional[str] = None
+    qr_code_id: Optional[str] = None
+    biometric_id: Optional[str] = None
+    face_recognition_id: Optional[str] = None
+    government_id: Optional[str] = None
+    passport_number: Optional[str] = None
+    visa_number: Optional[str] = None
+    aadhaar_number: Optional[str] = None
+    photo_key: Optional[str] = None
+    signature_key: Optional[str] = None
     applicant_id: Optional[str] = None
     application_id: Optional[str] = None
     program_name: Optional[str] = None
@@ -30,9 +42,18 @@ class StudentUpdate(BaseModel):
     user_id: Optional[str] = None
     admission_number: Optional[str] = None
     roll_number: Optional[str] = None
-    applicant_id: Optional[str] = None
-    application_id: Optional[str] = None
-    program_name: Optional[str] = None
+    registration_number: Optional[str] = None
+    rfid_card_id: Optional[str] = None
+    barcode_id: Optional[str] = None
+    qr_code_id: Optional[str] = None
+    biometric_id: Optional[str] = None
+    face_recognition_id: Optional[str] = None
+    government_id: Optional[str] = None
+    passport_number: Optional[str] = None
+    visa_number: Optional[str] = None
+    aadhaar_number: Optional[str] = None
+    photo_key: Optional[str] = None
+    signature_key: Optional[str] = None
     first_name: Optional[str] = None
     last_name: Optional[str] = None
     gender: Optional[Gender] = None
@@ -50,6 +71,18 @@ class StudentResponse(BaseModel):
     user_id: Optional[str] = None
     admission_number: Optional[str] = None
     roll_number: Optional[str] = None
+    registration_number: Optional[str] = None
+    rfid_card_id: Optional[str] = None
+    barcode_id: Optional[str] = None
+    qr_code_id: Optional[str] = None
+    biometric_id: Optional[str] = None
+    face_recognition_id: Optional[str] = None
+    government_id: Optional[str] = None
+    passport_number: Optional[str] = None
+    visa_number: Optional[str] = None
+    aadhaar_number: Optional[str] = None
+    photo_key: Optional[str] = None
+    signature_key: Optional[str] = None
     applicant_id: Optional[str] = None
     application_id: Optional[str] = None
     program_name: Optional[str] = None
@@ -159,6 +192,7 @@ class BulkClassTransferRequest(BaseModel):
 class BulkPromoteRequest(BaseModel):
     student_ids: List[str]
     target_section_id: str
+    academic_year: Optional[str] = None
 
 class EmergencyContactCreate(BaseModel):
     name: str
@@ -173,5 +207,96 @@ class EmergencyContactResponse(BaseModel):
     phone: str
     created_at: datetime
     updated_at: datetime
+    
+    model_config = ConfigDict(from_attributes=True)
+
+# ----------------- Relational Extended DTOs -----------------
+
+class StudentAddressCreate(BaseModel):
+    address_type: str
+    address_line1: str
+    village: Optional[str] = None
+    district: Optional[str] = None
+    state: str
+    country: Optional[str] = "India"
+    postal_code: str
+    gps_lat: Optional[float] = None
+    gps_lng: Optional[float] = None
+
+class StudentAddressResponse(BaseModel):
+    id: str
+    student_id: str
+    address_type: str
+    address_line1: str
+    village: Optional[str] = None
+    district: Optional[str] = None
+    state: str
+    country: str
+    postal_code: str
+    gps_lat: Optional[float] = None
+    gps_lng: Optional[float] = None
+    
+    model_config = ConfigDict(from_attributes=True)
+
+class StudentTimelineResponse(BaseModel):
+    id: str
+    student_id: str
+    event_type: str
+    title: str
+    description: str
+    recorded_at: datetime
+    recorded_by: str
+    
+    model_config = ConfigDict(from_attributes=True)
+
+class StudentDisciplineCreate(BaseModel):
+    action_type: str
+    behavior_points: Optional[int] = 0
+    remarks: str
+
+class StudentDisciplineResponse(BaseModel):
+    id: str
+    student_id: str
+    action_type: str
+    behavior_points: int
+    remarks: str
+    recorded_by: str
+    recorded_at: datetime
+    
+    model_config = ConfigDict(from_attributes=True)
+
+class StudentExtracurricularCreate(BaseModel):
+    category: str
+    name: str
+    role: Optional[str] = "MEMBER"
+
+class StudentExtracurricularResponse(BaseModel):
+    id: str
+    student_id: str
+    category: str
+    name: str
+    role: str
+    
+    model_config = ConfigDict(from_attributes=True)
+
+class StudentTransferCreate(BaseModel):
+    transfer_type: str
+    from_campus_id: Optional[str] = None
+    to_campus_id: Optional[str] = None
+    reason: Optional[str] = None
+    tc_issued: Optional[bool] = False
+    tc_number: Optional[str] = None
+
+class StudentTransferResponse(BaseModel):
+    id: str
+    student_id: str
+    transfer_type: str
+    from_campus_id: Optional[str] = None
+    to_campus_id: Optional[str] = None
+    transfer_date: datetime
+    reason: Optional[str] = None
+    approved_by: str
+    tc_issued: bool
+    tc_number: Optional[str] = None
     
     model_config = ConfigDict(from_attributes=True)

@@ -1,246 +1,475 @@
+"""
+Phase 3.3 — Milestone 9: Transport Management Engine
+REST API Router (/api/v1/transport)
+
+RBAC Protected:
+  - Super Admin, Admin, Transport Manager, Principal, Driver, Teacher, Parent, Student
+Tenant Resolution:
+  - Exclusively resolved via TenantContext / JWT claims (never accepted from request body)
+"""
+
+from datetime import date, datetime
 from typing import List, Optional
-from fastapi import APIRouter, Depends, HTTPException, status, Query
-from sqlalchemy.orm import Session
+from pydantic import BaseModel, Field
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 
-from src.domain.transport.application.services import TransportService
-from src.domain.transport.presentation.schemas import (
-    VehicleRegisterSchema, VehicleResponseSchema,
-    MaintenanceCreateSchema, VehicleDocumentCreateSchema,
-    RouteCreateSchema, RouteResponseSchema,
-    DriverAssignSchema, PassengerAllocateSchema, PassengerAllocationResponseSchema,
-    TelemetryPingSchema, TelemetryResponseSchema,
-    BoardingScanSchema, BoardingLogResponseSchema,
+from src.shared.auth.dependencies import require_auth, require_role
+from src.shared.auth.tenant import TenantContext, UserContext
+from src.shared.unit_of_work import UnitOfWork
+
+from src.domain.transport.application.transport_service import (
+    VehicleService, RouteService, StopService, AssignmentService,
+    TripService, GpsService, AttendanceService, MaintenanceService,
+    FuelService, AnalyticsService, ParentPortalService
 )
-from src.shared.domain.enums import VehicleStatus, BoardingStatus
-from src.shared.events.outbox import SessionLocal
 
-router = APIRouter(prefix="/api/v1/transport", tags=["Transport Management Engine"])
+router = APIRouter(prefix="/api/v1/transport", tags=["Transport Management Engine V1"])
 
 
-def get_db():
-    db = SessionLocal()
+def get_uow() -> UnitOfWork:
+    return UnitOfWork()
+
+
+def get_current_claims(claims: dict = Depends(require_auth)) -> dict:
+    tenant_id = claims.get("tenant_id") or TenantContext.get_tenant_id()
+    if tenant_id:
+        TenantContext.set_tenant_id(tenant_id)
+    user_id = claims.get("sub") or claims.get("user_id") or UserContext.get_user_id()
+    if user_id:
+        UserContext.set_user_id(user_id)
+    return claims
+
+
+# ── SCHEMAS ───────────────────────────────────────────────────────────────────
+
+class CreateVehicleRequest(BaseModel):
+    registration_number: str
+    vehicle_type: str = "BUS"
+    make: Optional[str] = None
+    model: Optional[str] = None
+    seating_capacity: int = 40
+    chassis_number: Optional[str] = None
+    engine_number: Optional[str] = None
+    purchase_date: Optional[date] = None
+
+
+class CreateRouteRequest(BaseModel):
+    route_code: str
+    route_name: str
+    start_point: Optional[str] = None
+    end_point: Optional[str] = None
+    distance_km: float = 0.0
+    estimated_duration_mins: int = 45
+    vehicle_id: Optional[str] = None
+    driver_id: Optional[str] = None
+    conductor_id: Optional[str] = None
+
+
+class CreateStopRequest(BaseModel):
+    stop_code: str
+    stop_name: str
+    location_lat: Optional[float] = None
+    location_lng: Optional[float] = None
+    fare_amount: float = 0.0
+
+
+class AssignStudentRequest(BaseModel):
+    student_id: str
+    route_id: str
+    stop_id: str
+
+
+class StartTripRequest(BaseModel):
+    route_id: str
+    vehicle_id: str
+    driver_id: Optional[str] = None
+    trip_type: str = "PICKUP"
+
+
+class EndTripRequest(BaseModel):
+    trip_id: str
+    end_odometer: Optional[float] = None
+
+
+class RecordGpsLocationRequest(BaseModel):
+    vehicle_id: str
+    latitude: float
+    longitude: float
+    speed_kmh: float = 0.0
+    heading: float = 0.0
+    ignition_on: bool = True
+
+
+class RfidScanRequest(BaseModel):
+    student_id: str
+    trip_id: str
+    stop_id: Optional[str] = None
+
+
+class QrScanRequest(BaseModel):
+    student_id: str
+    trip_id: str
+    stop_id: Optional[str] = None
+
+
+class RecordMaintenanceRequest(BaseModel):
+    vehicle_id: str
+    maintenance_type: str
+    service_date: date
+    odometer_reading: float = 0.0
+    total_cost: float = 0.0
+    service_provider: Optional[str] = None
+
+
+class RecordFuelRequest(BaseModel):
+    vehicle_id: str
+    liters: float
+    cost_per_liter: float
+    odometer_reading: float = 0.0
+    fuel_station: Optional[str] = None
+
+
+# ── ENDPOINTS ─────────────────────────────────────────────────────────────────
+
+# 1. VEHICLES
+
+@router.post("/vehicles", response_model=dict, status_code=status.HTTP_201_CREATED)
+def create_vehicle(
+    payload: CreateVehicleRequest,
+    uow: UnitOfWork = Depends(get_uow),
+    claims: dict = Depends(require_role(["Super Admin", "admin", "Transport Manager", "Principal"]))
+):
+    svc = VehicleService(uow)
+    return svc.create_vehicle(
+        registration_number=payload.registration_number,
+        vehicle_type=payload.vehicle_type,
+        make=payload.make,
+        model=payload.model,
+        seating_capacity=payload.seating_capacity,
+        chassis_number=payload.chassis_number,
+        engine_number=payload.engine_number,
+        purchase_date=payload.purchase_date
+    )
+
+
+@router.get("/vehicles", response_model=List[dict])
+def list_vehicles(
+    status_filter: Optional[str] = Query(None, alias="status"),
+    uow: UnitOfWork = Depends(get_uow),
+    claims: dict = Depends(get_current_claims)
+):
+    svc = VehicleService(uow)
+    return svc.list_vehicles(status_filter)
+
+
+@router.put("/vehicles/{id}", response_model=dict)
+def update_vehicle(
+    id: str,
+    payload: dict,
+    uow: UnitOfWork = Depends(get_uow),
+    claims: dict = Depends(require_role(["Super Admin", "admin", "Transport Manager"]))
+):
+    svc = VehicleService(uow)
     try:
-        yield db
-    finally:
-        db.close()
+        return svc.update_vehicle(id, payload)
+    except ValueError as e:
+        raise HTTPException(status_code=404, detail=str(e))
 
 
-# ════════════════════════════════════════════════════════════
-# 1. Fleet & Maintenance Management (CTO #1, #2, #11)
-# ════════════════════════════════════════════════════════════
-
-@router.post("/vehicles", response_model=VehicleResponseSchema, status_code=status.HTTP_201_CREATED)
-def register_vehicle(
-    req: VehicleRegisterSchema,
-    tenant_id: str = Query(default="default"),
-    db: Session = Depends(get_db),
+@router.delete("/vehicles/{id}", response_model=dict)
+def delete_vehicle(
+    id: str,
+    uow: UnitOfWork = Depends(get_uow),
+    claims: dict = Depends(require_role(["Super Admin", "admin", "Transport Manager"]))
 ):
-    svc = TransportService(db)
-    return svc.register_vehicle(
-        tenant_id=tenant_id, campus_id=req.campus_id,
-        registration_number=req.registration_number, vehicle_type=req.vehicle_type,
-        seating_capacity=req.seating_capacity, ownership_type=req.ownership_type,
-        chassis_number=req.chassis_number, engine_number=req.engine_number,
-        purchase_date=req.purchase_date, purchase_cost=req.purchase_cost,
-        depreciation_class=req.depreciation_class,
-    )
+    svc = VehicleService(uow)
+    try:
+        return svc.delete_vehicle(id)
+    except ValueError as e:
+        raise HTTPException(status_code=404, detail=str(e))
 
 
-@router.get("/vehicles", response_model=List[VehicleResponseSchema])
-def list_fleet(
-    campus_id: str = Query(...),
-    tenant_id: str = Query(default="default"),
-    db: Session = Depends(get_db),
-):
-    svc = TransportService(db)
-    return svc.fleet_repo.list_fleet(tenant_id, campus_id)
+# 2. ROUTES & STOPS
 
-
-@router.get("/vehicles/{vehicle_id}", response_model=VehicleResponseSchema)
-def get_vehicle(
-    vehicle_id: str,
-    tenant_id: str = Query(default="default"),
-    db: Session = Depends(get_db),
-):
-    svc = TransportService(db)
-    vehicle = svc.fleet_repo.get_vehicle_by_id(vehicle_id, tenant_id)
-    if not vehicle:
-        raise HTTPException(status_code=404, detail="Vehicle not found")
-    return vehicle
-
-
-@router.post("/vehicles/{vehicle_id}/maintenance", status_code=status.HTTP_201_CREATED)
-def log_maintenance(
-    vehicle_id: str,
-    req: MaintenanceCreateSchema,
-    tenant_id: str = Query(default="default"),
-    db: Session = Depends(get_db),
-):
-    svc = TransportService(db)
-    tasks_dicts = [t.model_dump() for t in req.tasks] if req.tasks else None
-    maint = svc.log_maintenance(
-        tenant_id, vehicle_id, req.service_date, req.odometer_reading,
-        req.service_provider, req.notes, tasks_dicts
-    )
-    return {"id": maint.id, "total_cost": maint.total_cost, "task_count": len(maint.tasks)}
-
-
-@router.post("/vehicles/{vehicle_id}/documents", status_code=status.HTTP_201_CREATED)
-def upload_vehicle_document(
-    vehicle_id: str,
-    req: VehicleDocumentCreateSchema,
-    tenant_id: str = Query(default="default"),
-    db: Session = Depends(get_db),
-):
-    svc = TransportService(db)
-    doc = svc.upload_vehicle_document(
-        tenant_id, vehicle_id, req.document_type, req.document_number,
-        req.valid_from, req.valid_to, req.issuer, req.file_key
-    )
-    return {"id": doc.id, "document_type": doc.document_type, "valid_to": str(doc.valid_to)}
-
-
-# ════════════════════════════════════════════════════════════
-# 2. Routes & Stops (CTO #4)
-# ════════════════════════════════════════════════════════════
-
-@router.post("/routes", response_model=RouteResponseSchema, status_code=status.HTTP_201_CREATED)
+@router.post("/routes", response_model=dict, status_code=status.HTTP_201_CREATED)
 def create_route(
-    req: RouteCreateSchema,
-    tenant_id: str = Query(default="default"),
-    db: Session = Depends(get_db),
+    payload: CreateRouteRequest,
+    uow: UnitOfWork = Depends(get_uow),
+    claims: dict = Depends(require_role(["Super Admin", "admin", "Transport Manager"]))
 ):
-    svc = TransportService(db)
-    stops_dicts = [s.model_dump() for s in req.stops]
+    svc = RouteService(uow)
     return svc.create_route(
-        tenant_id, req.campus_id, req.route_name, req.start_location, req.end_location, stops_dicts
+        route_code=payload.route_code,
+        route_name=payload.route_name,
+        start_point=payload.start_point,
+        end_point=payload.end_point,
+        distance_km=payload.distance_km,
+        estimated_duration_mins=payload.estimated_duration_mins,
+        vehicle_id=payload.vehicle_id,
+        driver_id=payload.driver_id,
+        conductor_id=payload.conductor_id
     )
 
 
-@router.get("/routes", response_model=List[RouteResponseSchema])
+@router.get("/routes", response_model=List[dict])
 def list_routes(
-    campus_id: str = Query(...),
-    tenant_id: str = Query(default="default"),
-    db: Session = Depends(get_db),
+    uow: UnitOfWork = Depends(get_uow),
+    claims: dict = Depends(get_current_claims)
 ):
-    svc = TransportService(db)
-    return svc.route_repo.list_routes(tenant_id, campus_id)
+    svc = RouteService(uow)
+    return svc.list_routes()
 
 
-@router.get("/routes/{route_id}", response_model=RouteResponseSchema)
-def get_route(
-    route_id: str,
-    tenant_id: str = Query(default="default"),
-    db: Session = Depends(get_db),
+@router.post("/stops", response_model=dict, status_code=status.HTTP_201_CREATED)
+def create_stop(
+    payload: CreateStopRequest,
+    uow: UnitOfWork = Depends(get_uow),
+    claims: dict = Depends(require_role(["Super Admin", "admin", "Transport Manager"]))
 ):
-    svc = TransportService(db)
-    route = svc.route_repo.get_route_by_id(route_id, tenant_id)
-    if not route:
-        raise HTTPException(status_code=404, detail="Route not found")
-    return route
-
-
-# ════════════════════════════════════════════════════════════
-# 3. Driver & Passenger Allocations (CTO #5, #10)
-# ════════════════════════════════════════════════════════════
-
-@router.post("/vehicles/{vehicle_id}/drivers", status_code=status.HTTP_201_CREATED)
-def assign_driver(
-    vehicle_id: str,
-    req: DriverAssignSchema,
-    tenant_id: str = Query(default="default"),
-    db: Session = Depends(get_db),
-):
-    svc = TransportService(db)
-    alloc = svc.assign_driver(
-        tenant_id=tenant_id, vehicle_id=vehicle_id, driver_id=req.driver_id,
-        driver_name=req.driver_name, license_number=req.license_number,
-        contact_number=req.contact_number, helper_name=req.helper_name,
-        driving_license_expiry=req.driving_license_expiry,
-        medical_certificate_expiry=req.medical_certificate_expiry,
-        police_verification_date=req.police_verification_date,
-    )
-    return {"id": alloc.id, "driver_name": alloc.driver_name, "license_number": alloc.license_number}
-
-
-@router.post("/allocations/passenger", response_model=PassengerAllocationResponseSchema,
-             status_code=status.HTTP_201_CREATED)
-def allocate_passenger(
-    req: PassengerAllocateSchema,
-    tenant_id: str = Query(default="default"),
-    db: Session = Depends(get_db),
-):
-    svc = TransportService(db)
-    return svc.allocate_passenger(
-        tenant_id=tenant_id, route_id=req.route_id, passenger_id=req.passenger_id,
-        boarding_stop_id=req.boarding_stop_id, dropping_stop_id=req.dropping_stop_id,
-        passenger_type=req.passenger_type, seat_number=req.seat_number,
-        monthly_fare=req.monthly_fare, emergency_contact=req.emergency_contact,
+    svc = StopService(uow)
+    return svc.create_stop(
+        stop_code=payload.stop_code,
+        stop_name=payload.stop_name,
+        location_lat=payload.location_lat,
+        location_lng=payload.location_lng,
+        fare_amount=payload.fare_amount
     )
 
 
-# ════════════════════════════════════════════════════════════
-# 4. Live GPS Telemetry & Boarding Telemetry (CTO #3, #6)
-# ════════════════════════════════════════════════════════════
-
-@router.post("/vehicles/{vehicle_id}/telemetry", response_model=TelemetryResponseSchema,
-             status_code=status.HTTP_201_CREATED)
-def ingest_telemetry(
-    vehicle_id: str,
-    req: TelemetryPingSchema,
-    tenant_id: str = Query(default="default"),
-    db: Session = Depends(get_db),
+@router.get("/stops", response_model=List[dict])
+def list_stops(
+    uow: UnitOfWork = Depends(get_uow),
+    claims: dict = Depends(get_current_claims)
 ):
-    svc = TransportService(db)
-    return svc.ingest_telemetry(tenant_id, vehicle_id, req.model_dump())
+    svc = StopService(uow)
+    return svc.list_stops()
 
 
-@router.get("/vehicles/{vehicle_id}/telemetry/latest", response_model=TelemetryResponseSchema)
-def get_latest_telemetry(
-    vehicle_id: str,
-    tenant_id: str = Query(default="default"),
-    db: Session = Depends(get_db),
+# 3. STUDENT ROUTE ASSIGNMENTS
+
+@router.post("/assignments", response_model=dict, status_code=status.HTTP_201_CREATED)
+def assign_student(
+    payload: AssignStudentRequest,
+    uow: UnitOfWork = Depends(get_uow),
+    claims: dict = Depends(require_role(["Super Admin", "admin", "Transport Manager"]))
 ):
-    svc = TransportService(db)
-    telem = svc.telemetry_repo.get_latest_telemetry(vehicle_id, tenant_id)
-    if not telem:
-        raise HTTPException(status_code=404, detail="No telemetry pings found for vehicle")
-    return telem
+    svc = AssignmentService(uow)
+    try:
+        return svc.assign_student(
+            student_id=payload.student_id,
+            route_id=payload.route_id,
+            stop_id=payload.stop_id
+        )
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
 
 
-@router.post("/boarding/scan", response_model=BoardingLogResponseSchema, status_code=status.HTTP_201_CREATED)
-def log_boarding_scan(
-    req: BoardingScanSchema,
-    tenant_id: str = Query(default="default"),
-    db: Session = Depends(get_db),
+@router.delete("/assignments/{id}", response_model=dict)
+def delete_assignment(
+    id: str,
+    uow: UnitOfWork = Depends(get_uow),
+    claims: dict = Depends(require_role(["Super Admin", "admin", "Transport Manager"]))
 ):
-    svc = TransportService(db)
-    return svc.log_boarding_scan(
-        tenant_id=tenant_id, passenger_id=req.passenger_id, stop_id=req.stop_id,
-        status=req.status, scan_source=req.scan_source,
-        scanned_by=req.scanned_by, device_id=req.device_id,
+    svc = AssignmentService(uow)
+    try:
+        return svc.delete_assignment(id)
+    except ValueError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+
+
+# 4. TRIPS
+
+@router.post("/trips/start", response_model=dict, status_code=status.HTTP_201_CREATED)
+def start_trip(
+    payload: StartTripRequest,
+    uow: UnitOfWork = Depends(get_uow),
+    claims: dict = Depends(require_role(["Super Admin", "admin", "Transport Manager", "Driver"]))
+):
+    svc = TripService(uow)
+    try:
+        return svc.start_trip(
+            route_id=payload.route_id,
+            vehicle_id=payload.vehicle_id,
+            driver_id=payload.driver_id,
+            trip_type=payload.trip_type
+        )
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+
+@router.post("/trips/end", response_model=dict)
+def end_trip(
+    payload: EndTripRequest,
+    uow: UnitOfWork = Depends(get_uow),
+    claims: dict = Depends(require_role(["Super Admin", "admin", "Transport Manager", "Driver"]))
+):
+    svc = TripService(uow)
+    try:
+        return svc.end_trip(
+            trip_id=payload.trip_id,
+            end_odometer=payload.end_odometer
+        )
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+
+@router.get("/trips", response_model=List[dict])
+def list_trips(
+    uow: UnitOfWork = Depends(get_uow),
+    claims: dict = Depends(get_current_claims)
+):
+    svc = TripService(uow)
+    return svc.list_trips()
+
+
+# 5. GPS TELEMETRY
+
+@router.post("/gps/location", response_model=dict, status_code=status.HTTP_201_CREATED)
+def record_gps_location(
+    payload: RecordGpsLocationRequest,
+    uow: UnitOfWork = Depends(get_uow),
+    claims: dict = Depends(get_current_claims)
+):
+    svc = GpsService(uow)
+    return svc.record_location(
+        vehicle_id=payload.vehicle_id,
+        latitude=payload.latitude,
+        longitude=payload.longitude,
+        speed_kmh=payload.speed_kmh,
+        heading=payload.heading,
+        ignition_on=payload.ignition_on
     )
 
 
-# ════════════════════════════════════════════════════════════
-# 5. Clearance & Analytics (CTO #7, #9)
-# ════════════════════════════════════════════════════════════
-
-@router.get("/clearance/{passenger_id}")
-def check_transport_clearance(
-    passenger_id: str,
-    tenant_id: str = Query(default="default"),
-    db: Session = Depends(get_db),
+@router.get("/vehicles/{id}/location", response_model=dict)
+def get_vehicle_location(
+    id: str,
+    uow: UnitOfWork = Depends(get_uow),
+    claims: dict = Depends(get_current_claims)
 ):
-    svc = TransportService(db)
-    return svc.check_clearance(passenger_id, tenant_id)
+    svc = GpsService(uow)
+    return svc.get_vehicle_location(id)
 
 
-@router.get("/analytics")
-def get_transport_analytics(
-    campus_id: str = Query(...),
-    tenant_id: str = Query(default="default"),
-    db: Session = Depends(get_db),
+# 6. ATTENDANCE (RFID / QR)
+
+@router.post("/rfid/scan", response_model=dict)
+def scan_rfid(
+    payload: RfidScanRequest,
+    uow: UnitOfWork = Depends(get_uow),
+    claims: dict = Depends(get_current_claims)
 ):
-    svc = TransportService(db)
-    return svc.get_analytics(tenant_id, campus_id)
+    svc = AttendanceService(uow)
+    return svc.scan_rfid(
+        student_id=payload.student_id,
+        trip_id=payload.trip_id,
+        stop_id=payload.stop_id
+    )
+
+
+@router.post("/qr/scan", response_model=dict)
+def scan_qr(
+    payload: QrScanRequest,
+    uow: UnitOfWork = Depends(get_uow),
+    claims: dict = Depends(get_current_claims)
+):
+    svc = AttendanceService(uow)
+    return svc.scan_qr(
+        student_id=payload.student_id,
+        trip_id=payload.trip_id,
+        stop_id=payload.stop_id
+    )
+
+
+# 7. MAINTENANCE & FUEL
+
+@router.post("/maintenance", response_model=dict, status_code=status.HTTP_201_CREATED)
+def record_maintenance(
+    payload: RecordMaintenanceRequest,
+    uow: UnitOfWork = Depends(get_uow),
+    claims: dict = Depends(require_role(["Super Admin", "admin", "Transport Manager"]))
+):
+    svc = MaintenanceService(uow)
+    return svc.record_maintenance(
+        vehicle_id=payload.vehicle_id,
+        maintenance_type=payload.maintenance_type,
+        service_date=payload.service_date,
+        odometer_reading=payload.odometer_reading,
+        total_cost=payload.total_cost,
+        service_provider=payload.service_provider
+    )
+
+
+@router.get("/maintenance", response_model=List[dict])
+def list_maintenances(
+    uow: UnitOfWork = Depends(get_uow),
+    claims: dict = Depends(get_current_claims)
+):
+    svc = MaintenanceService(uow)
+    return svc.list_maintenances()
+
+
+@router.post("/fuel", response_model=dict, status_code=status.HTTP_201_CREATED)
+def record_fuel(
+    payload: RecordFuelRequest,
+    uow: UnitOfWork = Depends(get_uow),
+    claims: dict = Depends(require_role(["Super Admin", "admin", "Transport Manager", "Driver"]))
+):
+    svc = FuelService(uow)
+    return svc.record_fuel(
+        vehicle_id=payload.vehicle_id,
+        liters=payload.liters,
+        cost_per_liter=payload.cost_per_liter,
+        odometer_reading=payload.odometer_reading,
+        fuel_station=payload.fuel_station
+    )
+
+
+@router.get("/fuel", response_model=List[dict])
+def list_fuel(
+    uow: UnitOfWork = Depends(get_uow),
+    claims: dict = Depends(get_current_claims)
+):
+    svc = FuelService(uow)
+    return svc.list_fuel_logs()
+
+
+# 8. ANALYTICS
+
+@router.get("/analytics/dashboard", response_model=dict)
+def get_analytics_dashboard(
+    uow: UnitOfWork = Depends(get_uow),
+    claims: dict = Depends(require_role(["Super Admin", "admin", "Transport Manager", "Principal"]))
+):
+    svc = AnalyticsService(uow)
+    return svc.get_dashboard_analytics()
+
+
+@router.get("/analytics/routes", response_model=dict)
+def get_analytics_routes(
+    uow: UnitOfWork = Depends(get_uow),
+    claims: dict = Depends(require_role(["Super Admin", "admin", "Transport Manager", "Principal"]))
+):
+    svc = AnalyticsService(uow)
+    return svc.get_routes_analytics()
+
+
+@router.get("/analytics/vehicles", response_model=dict)
+def get_analytics_vehicles(
+    uow: UnitOfWork = Depends(get_uow),
+    claims: dict = Depends(require_role(["Super Admin", "admin", "Transport Manager", "Principal"]))
+):
+    svc = AnalyticsService(uow)
+    return svc.get_vehicles_analytics()
+
+
+# 9. PARENT PORTAL BUS STATUS
+
+@router.get("/portal/student/{id}/bus", response_model=dict)
+def get_parent_portal_bus_status(
+    id: str,
+    uow: UnitOfWork = Depends(get_uow),
+    claims: dict = Depends(get_current_claims)
+):
+    svc = ParentPortalService(uow)
+    return svc.get_student_bus_status(id)

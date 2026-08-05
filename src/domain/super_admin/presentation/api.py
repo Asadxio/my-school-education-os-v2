@@ -2,7 +2,8 @@ import logging
 import uuid
 from datetime import datetime, timedelta, UTC
 from typing import Dict, Any, List, Optional
-from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
+from decimal import Decimal
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, status, BackgroundTasks
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 from sqlalchemy import func
@@ -54,6 +55,16 @@ def log_privileged_action(
     db.commit()
 
 # ── Pydantic Schemas ────────────────────────────────────────────────────────
+class CreateSchoolRequest(BaseModel):
+    school_name: str
+    subdomain: str
+    owner_email: str
+    owner_name: str
+    owner_password: str
+
+class SuspendSchoolRequest(BaseModel):
+    reason: str
+
 class StatusChangeRequest(BaseModel):
     status: str
     reason: str
@@ -342,3 +353,189 @@ async def feature_override(
     db.commit()
 
     return {"status": "SUCCESS", "feature_key": payload.feature_key, "is_enabled": payload.is_enabled}
+
+@router.post("/schools", status_code=status.HTTP_202_ACCEPTED)
+async def provision_school(
+    payload: CreateSchoolRequest,
+    background_tasks: BackgroundTasks,
+    db: Session = Depends(get_db),
+    claims: dict = Depends(require_role(["Super Admin"]))
+):
+    """
+    Super Admin endpoint to provision a new school trial.
+    Creates an onboarding request and queues an asynchronous background task.
+    """
+    from src.domain.onboarding.infrastructure.models import OnboardingRequestDB
+    import hashlib
+    
+    # Idempotency / Duplicate Check
+    existing_request = db.query(OnboardingRequestDB).filter(
+        OnboardingRequestDB.school_email == payload.owner_email
+    ).first()
+    if existing_request:
+        if existing_request.status == "COMPLETED":
+            raise HTTPException(status_code=400, detail="School email is already onboarded.")
+        return {
+            "onboarding_request_id": existing_request.id,
+            "status": existing_request.status,
+            "message": "Provisioning request already exists."
+        }
+
+    password_hash = hashlib.sha256(payload.owner_password.encode("utf-8")).hexdigest()
+    
+    req = OnboardingRequestDB(
+        school_name=payload.school_name,
+        school_email=payload.owner_email,
+        school_phone="0000000000",
+        location="Default Location",
+        school_type="Trial",
+        principal_name=payload.owner_name,
+        principal_email=payload.owner_email,
+        principal_phone="0000000000",
+        principal_password_hash=password_hash,
+        status="REGISTERED",
+        wizard_step=1,
+        draft_data={
+            "school_name": payload.school_name,
+            "school_email": payload.owner_email,
+            "school_phone": "0000000000",
+            "principal_password": payload.owner_password
+        }
+    )
+    db.add(req)
+    db.flush()
+    
+    # 2. Add job to background_jobs table
+    from src.domain.super_admin.infrastructure.models import BackgroundJobDB
+    job = BackgroundJobDB(
+        tenant_id="default",
+        job_type="School Provision",
+        payload={"onboarding_request_id": req.id},
+        status="PENDING",
+        retry_count=0,
+        max_retries=3
+    )
+    db.add(job)
+    db.commit()
+    
+    # Trigger background worker immediately
+    from src.domain.onboarding.application.worker import BackgroundWorker
+    worker = BackgroundWorker()
+    background_tasks.add_task(worker.process_pending_jobs)
+    
+    return {
+        "onboarding_request_id": req.id,
+        "status": "REGISTERED",
+        "message": "School provisioning job accepted."
+    }
+
+@router.post("/schools/{tenant_id}/suspend", status_code=status.HTTP_200_OK)
+async def suspend_school(
+    tenant_id: str,
+    payload: SuspendSchoolRequest,
+    db: Session = Depends(get_db),
+    claims: dict = Depends(require_role(["Super Admin"]))
+):
+    """Suspend a school tenant registry, log audit, and publish Outbox event."""
+    from src.domain.super_admin.infrastructure.repositories import TenantRegistryRepository
+    from src.shared.events.publish import publish_domain_event
+    repo = TenantRegistryRepository(db)
+    tenant = repo.get_by_id(tenant_id)
+    if not tenant:
+        raise HTTPException(status_code=404, detail="School tenant not found")
+        
+    tenant.status = "SUSPENDED"
+    tenant.updated_at = datetime.now(UTC)
+    
+    # Save audit logs
+    audit = AuditLog(
+        tenant_id=tenant_id,
+        user_id=claims.get("sub", "admin"),
+        entity_name="TenantRegistryDB",
+        entity_id=tenant_id,
+        action="SchoolSuspended",
+        changes=f"Suspended reason: {payload.reason}"
+    )
+    db.add(audit)
+    
+    # Emit Outbox Event
+    publish_domain_event(db, "SchoolSuspended", "onboarding.provisioning", tenant_id, {
+        "tenant_id": tenant_id,
+        "reason": payload.reason,
+        "occurred_at": datetime.now(UTC).isoformat()
+    })
+    
+    db.commit()
+    return {"status": "SUSPENDED", "message": "Tenant school suspended successfully"}
+
+@router.post("/schools/{tenant_id}/activate", status_code=status.HTTP_200_OK)
+async def activate_school(
+    tenant_id: str,
+    db: Session = Depends(get_db),
+    claims: dict = Depends(require_role(["Super Admin"]))
+):
+    """Activate a school tenant registry, log audit, and publish Outbox event."""
+    from src.domain.super_admin.infrastructure.repositories import TenantRegistryRepository
+    from src.shared.events.publish import publish_domain_event
+    repo = TenantRegistryRepository(db)
+    tenant = repo.get_by_id(tenant_id)
+    if not tenant:
+        raise HTTPException(status_code=404, detail="School tenant not found")
+        
+    tenant.status = "ACTIVE"
+    tenant.updated_at = datetime.now(UTC)
+    
+    # Save audit logs
+    audit = AuditLog(
+        tenant_id=tenant_id,
+        user_id=claims.get("sub", "admin"),
+        entity_name="TenantRegistryDB",
+        entity_id=tenant_id,
+        action="SchoolActivated",
+        changes="Activated tenant"
+    )
+    db.add(audit)
+    
+    # Emit Outbox Event
+    publish_domain_event(db, "SchoolActivated", "onboarding.provisioning", tenant_id, {
+        "tenant_id": tenant_id,
+        "occurred_at": datetime.now(UTC).isoformat()
+    })
+    
+    db.commit()
+    return {"status": "ACTIVE", "message": "Tenant school activated successfully"}
+
+@router.delete("/schools/{tenant_id}", status_code=status.HTTP_200_OK)
+async def delete_school(
+    tenant_id: str,
+    db: Session = Depends(get_db),
+    claims: dict = Depends(require_role(["Super Admin"]))
+):
+    """Soft-delete a school tenant registry, log audit, and publish Outbox event."""
+    from src.domain.super_admin.infrastructure.repositories import TenantRegistryRepository
+    from src.shared.events.publish import publish_domain_event
+    repo = TenantRegistryRepository(db)
+    
+    success = repo.soft_delete(tenant_id, deleted_by=claims.get("sub", "admin"))
+    if not success:
+        raise HTTPException(status_code=404, detail="School tenant not found")
+        
+    # Save audit logs
+    audit = AuditLog(
+        tenant_id=tenant_id,
+        user_id=claims.get("sub", "admin"),
+        entity_name="TenantRegistryDB",
+        entity_id=tenant_id,
+        action="SchoolDeleted",
+        changes="Soft-deleted school tenant registry"
+    )
+    db.add(audit)
+    
+    # Emit Outbox Event
+    publish_domain_event(db, "SchoolDeleted", "onboarding.provisioning", tenant_id, {
+        "tenant_id": tenant_id,
+        "occurred_at": datetime.now(UTC).isoformat()
+    })
+    
+    db.commit()
+    return {"status": "DELETED", "message": "Tenant school soft-deleted successfully"}

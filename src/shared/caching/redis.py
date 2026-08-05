@@ -8,16 +8,19 @@ logger = logging.getLogger(__name__)
 
 REDIS_URL = os.getenv("REDIS_URL", "redis://localhost:6379/0")
 
-try:
-    redis_client = redis.Redis.from_url(
-        REDIS_URL, 
-        decode_responses=True, 
-        socket_timeout=1.0, 
-        socket_connect_timeout=1.0
-    )
-except Exception as e:
-    logger.error(f"Failed to connect to Redis: {str(e)}")
+if os.getenv("TESTING") == "1":
     redis_client = None
+else:
+    try:
+        redis_client = redis.Redis.from_url(
+            REDIS_URL, 
+            decode_responses=True, 
+            socket_timeout=1.0, 
+            socket_connect_timeout=1.0
+        )
+    except Exception as e:
+        logger.error(f"Failed to connect to Redis: {str(e)}")
+        redis_client = None
 
 import threading
 

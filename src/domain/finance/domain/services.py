@@ -12,9 +12,19 @@ class FinanceService:
         from src.domain.finance.domain.events import create_fee_assessed_event
         from src.shared.events.inbox import InboxMessage
         from datetime import datetime, UTC
+        import logging
+        logger = logging.getLogger(__name__)
         
         payload = event.payload
-        student_id = payload["student_id"]
+        student_id = payload.get("student_id")
+
+        # Guard: skip silently if student_id is absent or None (malformed event)
+        if not student_id:
+            logger.warning(
+                "handle_student_created: received event with missing student_id — skipping. "
+                "event_id=%s", getattr(event.metadata, "event_id", "?")
+            )
+            return
         
         # 1. Create Student Account
         account = StudentAccount(student_id=student_id)

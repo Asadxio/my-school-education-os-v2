@@ -1,6 +1,6 @@
 from sqlalchemy import Column, String, Integer, JSON, DateTime, Boolean, ForeignKey, Numeric, Date
 from sqlalchemy.orm import relationship
-from src.shared.events.outbox import Base
+from src.shared.events.outbox import Base, GlobalScopeMixin
 import uuid
 from datetime import datetime, UTC
 
@@ -25,11 +25,14 @@ class PlanVersionDB(Base):
     plan_id = Column(String, ForeignKey("billing_subscription_plans.id"), nullable=False)
     version_number = Column(Integer, default=1, nullable=False)
     is_active = Column(Boolean, default=True, nullable=False)
+    effective_from = Column(DateTime, nullable=False, default=lambda: datetime.now(UTC))
+    effective_to = Column(DateTime, nullable=True)
+    is_current = Column(Boolean, default=True, nullable=False)
     
     plan = relationship("SubscriptionPlanDB", back_populates="versions")
-    features = relationship("PlanFeatureDB", back_populates="version")
-    limits = relationship("PlanLimitDB", back_populates="version")
-    pricings = relationship("PlanPricingDB", back_populates="version")
+    features = relationship("PlanFeatureDB", back_populates="plan_version")
+    limits = relationship("PlanLimitDB", back_populates="plan_version")
+    pricings = relationship("PlanPricingDB", back_populates="plan_version")
 
 class PlanFeatureDB(Base):
     __tablename__ = "billing_plan_features"
@@ -39,7 +42,7 @@ class PlanFeatureDB(Base):
     feature_key = Column(String, nullable=False) # e.g. ai_insights, sms_notifications, portal_branding
     is_enabled = Column(Boolean, default=True, nullable=False)
 
-    version = relationship("PlanVersionDB", back_populates="features")
+    plan_version = relationship("PlanVersionDB", back_populates="features")
 
 class PlanLimitDB(Base):
     __tablename__ = "billing_plan_limits"
@@ -49,7 +52,7 @@ class PlanLimitDB(Base):
     limit_key = Column(String, nullable=False) # max_students, max_teachers, max_storage_gb, max_api_calls_monthly
     limit_value = Column(Integer, nullable=False) # -1 for unlimited
 
-    version = relationship("PlanVersionDB", back_populates="limits")
+    plan_version = relationship("PlanVersionDB", back_populates="limits")
 
 class PlanPricingDB(Base):
     __tablename__ = "billing_plan_pricings"
@@ -63,7 +66,7 @@ class PlanPricingDB(Base):
     is_seat_based = Column(Boolean, default=False, nullable=False)
     seat_price = Column(Numeric(12, 2), default=0.0, nullable=False)
 
-    version = relationship("PlanVersionDB", back_populates="pricings")
+    plan_version = relationship("PlanVersionDB", back_populates="pricings")
 
 class CouponDB(Base):
     __tablename__ = "billing_coupons"
@@ -115,6 +118,10 @@ class TenantSubscriptionDB(Base):
     payment_provider = Column(String, nullable=True) # stripe, razorpay, manual
     provider_subscription_id = Column(String, nullable=True)
     provider_customer_id = Column(String, nullable=True)
+    max_student_licenses = Column(Integer, nullable=True)
+    max_staff_licenses = Column(Integer, nullable=True)
+    max_storage_gb = Column(Integer, nullable=True)
+    max_api_calls_monthly = Column(Integer, nullable=True)
     cancelled_at = Column(DateTime, nullable=True)
     suspended_at = Column(DateTime, nullable=True)
 
@@ -171,7 +178,7 @@ class SaaSRefundDB(Base):
     retry_count = Column(Integer, default=0, nullable=False)
     created_at = Column(DateTime, default=lambda: datetime.now(UTC), nullable=False)
 
-class SaaSWebhookEventDB(Base):
+class SaaSWebhookEventDB(GlobalScopeMixin, Base):
     __tablename__ = "billing_webhook_events"
     
     id = Column(String, primary_key=True, default=_uuid)

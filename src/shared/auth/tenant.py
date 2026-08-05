@@ -51,11 +51,61 @@ class UserContext:
 class TenantResolver:
     @staticmethod
     def validate_tenant(tenant_id: str) -> bool:
-        """
-        Validates if a tenant exists.
-        In a real application, this might query the database or a cache.
-        For now, we allow any non-empty string.
-        """
         if not tenant_id or not isinstance(tenant_id, str):
             return False
         return True
+
+    @staticmethod
+    def resolve_tenant(host: Optional[str], x_tenant_id: Optional[str], jwt_tenant_id: Optional[str] = None) -> str:
+        import os
+        from src.shared.events.outbox import SessionLocal
+        
+        # 1. JWT claim takes absolute priority
+        if jwt_tenant_id:
+            if jwt_tenant_id == "01901300-0000-7000-8000-000000000001":
+                return "default"
+            return jwt_tenant_id
+            
+        db = SessionLocal()
+        try:
+            # 2. Custom Domain — system-level lookup, bypass tenant isolation filter
+            if host:
+                # Remove port if present
+                clean_host = host.split(":")[0].strip().lower()
+                from src.domain.super_admin.infrastructure.models import TenantCustomDomainDB
+                domain_record = db.query(TenantCustomDomainDB).execution_options(include_deleted=True).filter(
+                    TenantCustomDomainDB.domain == clean_host,
+                    TenantCustomDomainDB.is_verified == True,
+                    TenantCustomDomainDB.is_deleted == False
+                ).first()
+                if domain_record:
+                    return domain_record.tenant_id
+                    
+                # 3. Subdomain / Slug lookup — system-level lookup, bypass tenant isolation filter
+                # E.g. st-johns.myschool.com -> st-johns
+                parts = clean_host.split(".")
+                if len(parts) > 1:
+                    # E.g. for st-johns.localhost or st-johns.localhost:8000
+                    subdomain = parts[0]
+                    # Exclude common subdomains
+                    if subdomain not in ("www", "api", "admin", "platform", "app", "localhost"):
+                        from src.domain.super_admin.infrastructure.models import TenantRegistryDB
+                        registry = db.query(TenantRegistryDB).execution_options(include_deleted=True).filter(
+                            TenantRegistryDB.slug == subdomain,
+                            TenantRegistryDB.is_deleted == False
+                        ).first()
+                        if registry:
+                            return registry.tenant_id
+                            
+            # 4. Internal X-Tenant-ID (dev / testing only)
+            is_dev_or_test = os.getenv("TESTING") == "1" or os.getenv("ENV", "development") == "development"
+            if is_dev_or_test and x_tenant_id:
+                if x_tenant_id == "01901300-0000-7000-8000-000000000001":
+                    return "default"
+                return x_tenant_id
+        except Exception:
+            pass
+        finally:
+            db.close()
+            
+        return "default"

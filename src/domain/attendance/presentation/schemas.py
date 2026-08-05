@@ -65,6 +65,7 @@ class AttendanceResponse(BaseModel):
 class AttendanceCorrectionRequest(BaseModel):
     new_status: AttendanceStatus
     reason: str
+    requested_by: Optional[str] = None
 
 
 class AttendanceCorrectionResponse(BaseModel):
@@ -73,6 +74,7 @@ class AttendanceCorrectionResponse(BaseModel):
     old_status: AttendanceStatus
     new_status: AttendanceStatus
     reason: str
+    requested_by: str
     status: ApprovalStatus
     approved_by: Optional[str] = None
     approved_at: Optional[datetime] = None
@@ -118,4 +120,20 @@ class LeaveRequestResponse(BaseModel):
 
     class Config:
         from_attributes = True
+
+
+class QRScanRequest(BaseModel):
+    token: str
+
+
+class DeviceScanLogSchema(BaseModel):
+    scan_sequence: int
+    rfid_card_id: str
+    scan_time: datetime
+    tenant_id: str
+
+
+class DeviceScanRequest(BaseModel):
+    device_id: str
+    logs: List[DeviceScanLogSchema]
 

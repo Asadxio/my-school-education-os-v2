@@ -2,17 +2,27 @@ import logging
 import random
 import uuid
 import hashlib
+import os
 from datetime import datetime, timedelta, UTC
-from typing import Dict, Any, Optional
-from fastapi import APIRouter, Depends, HTTPException, status
+from src.shared.utils.datetime import utc_now_naive
+from typing import Dict, Any, Optional, List
+from fastapi import APIRouter, Depends, HTTPException, status, UploadFile, File
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 from sqlalchemy.orm.attributes import flag_modified
 
+from src.shared.auth.dependencies import require_auth, require_role
+from src.shared.auth.tenant import TenantContext
 from src.shared.events.outbox import SessionLocal
-from src.domain.onboarding.infrastructure.models import OnboardingRequestDB, PlatformBrandingDB, PlatformSettingDB
-from src.domain.onboarding.presentation.otp_provider import ConsoleOTPProvider
+from src.domain.onboarding.infrastructure.models import (
+    OnboardingRequestDB, PlatformBrandingDB, PlatformSettingDB,
+    OnboardingSessionDB, OnboardingStepDB, WizardAttachmentDB
+)
+from src.domain.onboarding.presentation.otp_provider import ConsoleOTPProvider, get_otp_provider
 from src.domain.onboarding.presentation.keycloak_client import KeycloakAdminClient
+from src.domain.onboarding.application.wizard_service import (
+    OnboardingWizardService, LockConflictError, StepValidationError
+)
 
 logger = logging.getLogger(__name__)
 
@@ -91,7 +101,7 @@ async def register_school(payload: RegisterSchoolRequest, db: Session = Depends(
     # Generate verification tokens
     email_token = str(uuid.uuid4())
     otp_code = str(random.randint(100000, 999999))
-    now = datetime.now(UTC)
+    now = utc_now_naive()
 
     new_request = OnboardingRequestDB(
         school_name=payload.school_name,
@@ -132,10 +142,11 @@ async def register_school(payload: RegisterSchoolRequest, db: Session = Depends(
     db.commit()
     db.refresh(new_request)
 
-    # Print / log OTP & Email link (Console mocking)
+    # Send OTP via configured provider (Twilio in prod, Console in dev/test)
     logger.info(f"[EMAIL VERIFICATION] Link: http://localhost:3000/register-school?token={email_token}&email={payload.school_email}")
-    otp_provider = ConsoleOTPProvider()
+    otp_provider = get_otp_provider()
     await otp_provider.send_otp(payload.school_phone, otp_code)
+
 
     return {
         "onboarding_request_id": new_request.id,
@@ -154,7 +165,7 @@ async def verify_email(payload: VerifyEmailRequest, db: Session = Depends(get_db
     if not req:
         raise HTTPException(status_code=404, detail="Onboarding request not found.")
 
-    if req.email_token_expires_at and req.email_token_expires_at.replace(tzinfo=UTC) < datetime.now(UTC):
+    if req.email_token_expires_at and req.email_token_expires_at < utc_now_naive():
         raise HTTPException(status_code=400, detail="Email verification token expired.")
 
     if req.email_verification_token != payload.token:
@@ -186,7 +197,7 @@ async def verify_phone(payload: VerifyPhoneRequest, db: Session = Depends(get_db
     if req.phone_otp_retries >= 3:
         raise HTTPException(status_code=400, detail="Too many failed attempts. Code locked.")
 
-    if req.phone_otp_expires_at and req.phone_otp_expires_at.replace(tzinfo=UTC) < datetime.now(UTC):
+    if req.phone_otp_expires_at and req.phone_otp_expires_at < utc_now_naive():
         raise HTTPException(status_code=400, detail="Phone OTP code has expired.")
 
     if req.phone_otp_code != payload.otp:
@@ -209,7 +220,7 @@ async def verify_phone(payload: VerifyPhoneRequest, db: Session = Depends(get_db
     return {"status": req.status, "message": "Phone verified successfully."}
 
 @router.post("/wizard/save")
-async def save_wizard(payload: SaveWizardRequest, db: Session = Depends(get_db)):
+async def save_wizard(payload: SaveWizardRequest, claims: dict = Depends(require_auth), db: Session = Depends(get_db)):
     """Module 6: Onboarding Wizard save progress state"""
     req = db.query(OnboardingRequestDB).filter(
         OnboardingRequestDB.id == payload.onboarding_request_id
@@ -229,7 +240,7 @@ async def save_wizard(payload: SaveWizardRequest, db: Session = Depends(get_db))
     return {"status": "SUCCESS", "wizard_step": req.wizard_step}
 
 @router.get("/wizard/resume/{id}")
-async def resume_wizard(id: str, db: Session = Depends(get_db)):
+async def resume_wizard(id: str, claims: dict = Depends(require_auth), db: Session = Depends(get_db)):
     """Module 6: Resume onboarding wizard draft"""
     req = db.query(OnboardingRequestDB).filter(OnboardingRequestDB.id == id).first()
     if not req:
@@ -243,7 +254,7 @@ async def resume_wizard(id: str, db: Session = Depends(get_db)):
     }
 
 @router.get("/status/{id}")
-async def get_status(id: str, db: Session = Depends(get_db)):
+async def get_status(id: str, claims: dict = Depends(require_auth), db: Session = Depends(get_db)):
     """Module 7: Onboarding request status endpoint"""
     req = db.query(OnboardingRequestDB).filter(OnboardingRequestDB.id == id).first()
     if not req:
@@ -256,7 +267,7 @@ async def get_status(id: str, db: Session = Depends(get_db)):
     }
 
 @router.post("/provision")
-async def provision_tenant(payload: ProvisionTenantRequest, db: Session = Depends(get_db)):
+async def provision_tenant(payload: ProvisionTenantRequest, claims: dict = Depends(require_role(["Super Admin"])), db: Session = Depends(get_db)):
     """
     Module 4: Tenant Provisioning Transaction
     Module 5: Principal Account Creation
@@ -299,7 +310,6 @@ async def provision_tenant(payload: ProvisionTenantRequest, db: Session = Depend
         # Only seed Onboarding's own local models (PlatformBrandingDB, PlatformSettingDB)
         branding = PlatformBrandingDB(
             tenant_id=tenant_id,
-            logo_url=(req.draft_data or {}).get("logo_url"),
             primary_color=(req.draft_data or {}).get("primary_color", "#4F46E5"),
             secondary_color=(req.draft_data or {}).get("secondary_color", "#06B6D4"),
             theme_mode=(req.draft_data or {}).get("theme_mode", "dark")
@@ -336,7 +346,7 @@ async def provision_tenant(payload: ProvisionTenantRequest, db: Session = Depend
                 "schema_location": "schemas/onboarding/tenant_provisioned_v1.json",
                 "aggregate_id": tenant_id,
                 "aggregate_version": 1,
-                "occurred_at": datetime.now(UTC).replace(tzinfo=None).isoformat()
+                "occurred_at": utc_now_naive().replace(tzinfo=None).isoformat()
             },
             "payload": event_payload,
             "headers": {}
@@ -387,3 +397,511 @@ async def provision_tenant(payload: ProvisionTenantRequest, db: Session = Depend
         )
     finally:
         await kc_client.close()
+
+
+# ── Wizard Pydantic Schemas ──────────────────────────────────────────────────
+
+class StartWizardSessionRequest(BaseModel):
+    school_name: str
+    school_email: str
+    owner_user_id: str
+
+
+class LockWizardSessionRequest(BaseModel):
+    user_id: str
+    user_name: str
+
+
+class SaveStepRequest(BaseModel):
+    user_id: str
+    data: Dict[str, Any]
+
+
+class FinishWizardRequest(BaseModel):
+    user_id: str
+
+
+# ── Wizard API Endpoints ─────────────────────────────────────────────────────
+
+@router.post("/wizard/session", status_code=status.HTTP_201_CREATED)
+def start_wizard_session(payload: StartWizardSessionRequest, claims: dict = Depends(require_auth), db: Session = Depends(get_db)):
+    """Start or resume an onboarding wizard session."""
+    try:
+        session = OnboardingWizardService.create_session(
+            db=db,
+            school_name=payload.school_name,
+            school_email=payload.school_email,
+            owner_user_id=payload.owner_user_id
+        )
+        return {
+            "session_id": session.id,
+            "school_name": session.school_name,
+            "school_email": session.school_email,
+            "current_step": session.current_step,
+            "status": session.status,
+            "owner_user_id": session.owner_user_id,
+        }
+    except Exception as e:
+        logger.error(f"Error starting wizard session: {e}")
+        raise HTTPException(status_code=400, detail=str(e))
+
+
+@router.get("/wizard/session/{session_id}")
+def get_wizard_session(session_id: str, claims: dict = Depends(require_auth), db: Session = Depends(get_db)):
+    """Retrieve the full onboarding wizard session state."""
+    session = db.query(OnboardingSessionDB).filter_by(id=session_id).first()
+    if not session:
+        raise HTTPException(status_code=404, detail="Wizard session not found.")
+    
+    steps = db.query(OnboardingStepDB).filter_by(session_id=session_id).all()
+    steps_data = []
+    for step in steps:
+        steps_data.append({
+            "step_number": step.step_number,
+            "status": step.status,
+            "validated": step.validated,
+            "data": step.data,
+            "updated_at": step.updated_at.isoformat() if step.updated_at else None
+        })
+
+    attachments = db.query(WizardAttachmentDB).filter_by(session_id=session_id).all()
+    attachments_data = []
+    for att in attachments:
+        attachments_data.append({
+            "id": att.id,
+            "step_number": att.step_number,
+            "filename": att.filename,
+            "content_type": att.content_type,
+            "file_size": att.file_size,
+            "uploaded_by": att.uploaded_by,
+            "uploaded_at": att.uploaded_at.isoformat() if att.uploaded_at else None
+        })
+
+    return {
+        "session_id": session.id,
+        "school_name": session.school_name,
+        "school_email": session.school_email,
+        "current_step": session.current_step,
+        "status": session.status,
+        "owner_user_id": session.owner_user_id,
+        "active_lock_owner_id": session.active_lock_owner_id,
+        "active_lock_owner_name": session.active_lock_owner_name,
+        "lock_expires_at": session.lock_expires_at.isoformat() if session.lock_expires_at else None,
+        "steps": steps_data,
+        "attachments": attachments_data
+    }
+
+
+@router.post("/wizard/session/{session_id}/lock")
+def acquire_lock(session_id: str, payload: LockWizardSessionRequest, claims: dict = Depends(require_auth), db: Session = Depends(get_db)):
+    """Acquire or renew a cooperative editing lock."""
+    try:
+        lock_expires_at = OnboardingWizardService.acquire_lock(
+            db=db,
+            session_id=session_id,
+            user_id=payload.user_id,
+            user_name=payload.user_name
+        )
+        return {
+            "status": "SUCCESS",
+            "message": "Lock acquired or renewed successfully.",
+            "lock_expires_at": lock_expires_at.isoformat()
+        }
+    except LockConflictError as e:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={
+                "error": "LOCK_CONFLICT",
+                "message": str(e),
+                "active_editor": e.active_editor
+            }
+        )
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    except Exception as e:
+        logger.error(f"Error locking session: {e}")
+        raise HTTPException(status_code=500, detail="Internal server error")
+
+
+@router.delete("/wizard/session/{session_id}/lock")
+def release_lock(session_id: str, user_id: str, claims: dict = Depends(require_auth), db: Session = Depends(get_db)):
+    """Release a cooperative editing lock."""
+    try:
+        OnboardingWizardService.release_lock(
+            db=db,
+            session_id=session_id,
+            user_id=user_id
+        )
+        return {
+            "status": "SUCCESS",
+            "message": "Lock released successfully."
+        }
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    except Exception as e:
+        logger.error(f"Error releasing lock: {e}")
+        raise HTTPException(status_code=500, detail="Internal server error")
+
+
+@router.get("/wizard/session/{session_id}/checklist")
+def get_checklist(session_id: str, claims: dict = Depends(require_auth), db: Session = Depends(get_db)):
+    """Retrieve the real-time completeness and validation status checklist."""
+    try:
+        checklist = OnboardingWizardService.get_validation_checklist(
+            db=db,
+            session_id=session_id
+        )
+        return checklist
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    except Exception as e:
+        logger.error(f"Error getting checklist: {e}")
+        raise HTTPException(status_code=500, detail="Internal server error")
+
+
+@router.put("/wizard/session/{session_id}/step/{step_number}")
+def save_step(session_id: str, step_number: int, payload: SaveStepRequest, claims: dict = Depends(require_auth), db: Session = Depends(get_db)):
+    """Save step payload data with validation."""
+    try:
+        step = OnboardingWizardService.save_step_data(
+            db=db,
+            session_id=session_id,
+            step_number=step_number,
+            user_id=payload.user_id,
+            data=payload.data
+        )
+        return {
+            "status": "SUCCESS",
+            "step_number": step.step_number,
+            "step_status": step.status,
+            "validated": step.validated
+        }
+    except LockConflictError as e:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={
+                "error": "LOCK_CONFLICT",
+                "message": str(e),
+                "active_editor": e.active_editor
+            }
+        )
+    except StepValidationError as e:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail={
+                "error": "VALIDATION_FAILED",
+                "message": str(e),
+                "errors": e.errors
+            }
+        )
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    except Exception as e:
+        logger.error(f"Error saving step data: {e}")
+        raise HTTPException(status_code=500, detail=f"Internal server error: {str(e)}")
+
+
+@router.post("/wizard/session/{session_id}/step/{step_number}/attachments")
+async def upload_attachment(
+    session_id: str,
+    step_number: int,
+    user_id: str,
+    file: UploadFile = File(...),
+    claims: dict = Depends(require_auth),
+    db: Session = Depends(get_db)
+):
+    """Upload document/branding attachments with size and MIME type verification."""
+    # Sizing constraint: 10MB limit
+    MAX_FILE_SIZE = 10 * 1024 * 1024
+    content = await file.read()
+    file_size = len(content)
+    if file_size > MAX_FILE_SIZE:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="File size exceeds maximum limit of 10MB."
+        )
+
+    # MIME constraints: png, jpeg, gif, pdf
+    ALLOWED_MIME_TYPES = ["image/png", "image/jpeg", "image/gif", "application/pdf"]
+    if file.content_type not in ALLOWED_MIME_TYPES:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Unsupported file type: {file.content_type}. Allowed: png, jpeg, gif, pdf"
+        )
+
+    try:
+        # Create persistent upload directory
+        UPLOAD_DIR = os.path.join(os.getcwd(), "uploads")
+        os.makedirs(UPLOAD_DIR, exist_ok=True)
+        
+        unique_filename = f"{uuid.uuid4()}_{file.filename}"
+        file_path = os.path.join(UPLOAD_DIR, unique_filename)
+        
+        with open(file_path, "wb") as f:
+            f.write(content)
+
+        attachment = OnboardingWizardService.upload_attachment(
+            db=db,
+            session_id=session_id,
+            step_number=step_number,
+            user_id=user_id,
+            filename=file.filename,
+            content_type=file.content_type,
+            file_size=file_size,
+            file_path=file_path
+        )
+
+        return {
+            "status": "SUCCESS",
+            "attachment_id": attachment.id,
+            "filename": attachment.filename,
+            "content_type": attachment.content_type,
+            "file_size": attachment.file_size
+        }
+    except LockConflictError as e:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={
+                "error": "LOCK_CONFLICT",
+                "message": str(e),
+                "active_editor": e.active_editor
+            }
+        )
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    except Exception as e:
+        logger.error(f"Error uploading attachment: {e}")
+        raise HTTPException(status_code=500, detail=f"Internal server error: {str(e)}")
+
+
+@router.delete("/wizard/session/{session_id}/attachments/{attachment_id}")
+def delete_attachment(
+    session_id: str,
+    attachment_id: str,
+    user_id: str,
+    claims: dict = Depends(require_auth),
+    db: Session = Depends(get_db)
+):
+    """Delete a step attachment."""
+    try:
+        OnboardingWizardService.delete_attachment(
+            db=db,
+            session_id=session_id,
+            attachment_id=attachment_id,
+            user_id=user_id
+        )
+        return {
+            "status": "SUCCESS",
+            "message": "Attachment deleted successfully."
+        }
+    except LockConflictError as e:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={
+                "error": "LOCK_CONFLICT",
+                "message": str(e),
+                "active_editor": e.active_editor
+            }
+        )
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    except Exception as e:
+        logger.error(f"Error deleting attachment: {e}")
+        raise HTTPException(status_code=500, detail=f"Internal server error: {str(e)}")
+
+
+@router.post("/wizard/session/{session_id}/finish")
+def finish_onboarding(
+    session_id: str,
+    payload: FinishWizardRequest,
+    claims: dict = Depends(require_auth),
+    db: Session = Depends(get_db)
+):
+    """Finalize the onboarding wizard, triggering tenant registry, DB seeding, IAM accounts creation, and Outbox event."""
+    try:
+        tenant_id = OnboardingWizardService.finish_onboarding(
+            db=db,
+            session_id=session_id,
+            user_id=payload.user_id
+        )
+        return {
+            "status": "SUCCESS",
+            "message": "Onboarding completed and tenant provisioned successfully.",
+            "tenant_id": tenant_id
+        }
+    except LockConflictError as e:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={
+                "error": "LOCK_CONFLICT",
+                "message": str(e),
+                "active_editor": e.active_editor
+            }
+        )
+    except StepValidationError as e:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail={
+                "error": "VALIDATION_FAILED",
+                "message": str(e),
+                "errors": e.errors
+            }
+        )
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    except Exception as e:
+        logger.error(f"Error finishing onboarding: {e}")
+        raise HTTPException(status_code=500, detail=f"Internal server error during finalization: {str(e)}")
+
+
+from fastapi import Form
+from fastapi.responses import StreamingResponse
+import io
+
+@router.post("/import", status_code=status.HTTP_202_ACCEPTED)
+def upload_bulk_file(
+    entity_type: str = Form(...),
+    dry_run: bool = Form(True),
+    profile_name: Optional[str] = Form(None),
+    import_mode: str = Form("APPEND"),
+    file: UploadFile = File(...),
+    claims: dict = Depends(require_role(["admin", "Super Admin"])),
+    db: Session = Depends(get_db)
+):
+    # Verify entity type
+    if entity_type not in ["student", "staff", "academics", "fee"]:
+        raise HTTPException(status_code=400, detail="Invalid entity_type. Must be student, staff, academics, or fee.")
+
+    # Validate file size & MIME type
+    # Max size = 50 MB
+    content = file.file.read()
+    file_size = len(content)
+    if file_size > 50 * 1024 * 1024:
+        raise HTTPException(status_code=400, detail="File size exceeds maximum limit of 50 MB.")
+
+    mime = file.content_type or ""
+    if not (mime.startswith("text/") or "csv" in mime or "spreadsheet" in mime or "excel" in mime or file.filename.endswith((".csv", ".xlsx"))):
+        raise HTTPException(status_code=400, detail="Unsupported file format. Must be CSV or XLSX.")
+
+    # Calculate SHA-256 file hash
+    h = hashlib.sha256()
+    h.update(content)
+    file_hash = h.hexdigest()
+
+    tenant_id = TenantContext.get_tenant_id()
+    if not tenant_id:
+        raise HTTPException(status_code=400, detail="Tenant context not initialized")
+    
+    # Check for duplicate file upload
+    from src.domain.onboarding.infrastructure.models import BulkImportJobDB
+    duplicate_job = db.query(BulkImportJobDB).filter_by(
+        tenant_id=tenant_id, file_hash=file_hash, status="COMPLETED"
+    ).first()
+    if duplicate_job:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Duplicate file. This file has already been successfully imported.")
+
+    # Save content to temporary file
+    temp_dir = "temp_uploads"
+    os.makedirs(temp_dir, exist_ok=True)
+    temp_path = os.path.join(temp_dir, f"{str(uuid.uuid4())}_{file.filename}")
+    with open(temp_path, "wb") as tf:
+        tf.write(content)
+
+    # Insert BulkImportJobDB
+    import_job = BulkImportJobDB(
+        tenant_id=tenant_id,
+        file_hash=file_hash,
+        file_name=file.filename,
+        entity_type=entity_type,
+        status="PENDING",
+        import_mode=import_mode
+    )
+    db.add(import_job)
+    db.flush()
+
+    # Insert BackgroundJobDB to execute worker
+    from src.domain.super_admin.infrastructure.models import BackgroundJobDB
+    bg_job = BackgroundJobDB(
+        tenant_id=tenant_id,
+        job_type="Bulk Import",
+        payload={
+            "import_job_id": import_job.id,
+            "file_path": temp_path,
+            "mime_type": mime,
+            "entity_type": entity_type,
+            "profile_name": profile_name,
+            "dry_run": dry_run
+        }
+    )
+    db.add(bg_job)
+    db.commit()
+
+    return {
+        "job_id": import_job.id,
+        "status": import_job.status,
+        "entity_type": entity_type,
+        "file_hash": file_hash,
+        "total_rows": 0,
+        "created_at": import_job.created_at.isoformat()
+    }
+
+@router.get("/import/jobs/{job_id}")
+def get_import_job_status(job_id: str, claims: dict = Depends(require_role(["admin", "Super Admin"])), db: Session = Depends(get_db)):
+    from src.domain.onboarding.infrastructure.models import BulkImportJobDB, BulkImportErrorDB
+    job = db.query(BulkImportJobDB).filter_by(id=job_id).first()
+    if not job:
+        raise HTTPException(status_code=404, detail="Import job not found.")
+
+    errors = db.query(BulkImportErrorDB).filter_by(job_id=job_id).all()
+    error_list = [
+        {
+            "row_index": e.row_index,
+            "row_identifier": e.row_identifier,
+            "column_name": e.column_name,
+            "invalid_value": e.invalid_value,
+            "error_message": e.error_message,
+            "suggested_fix": e.suggested_fix
+        } for e in errors
+    ]
+
+    progress_percentage = 0.0
+    if job.total_rows > 0:
+        progress_percentage = (job.processed_rows / job.total_rows) * 100.0
+
+    return {
+        "job_id": job.id,
+        "status": job.status,
+        "entity_type": job.entity_type,
+        "total_rows": job.total_rows,
+        "processed_rows": job.processed_rows,
+        "progress_percentage": round(progress_percentage, 2),
+        "error_count": job.error_count,
+        "warning_count": job.warning_count,
+        "errors": error_list,
+        "created_at": job.created_at.isoformat(),
+        "updated_at": job.updated_at.isoformat()
+    }
+
+@router.get("/import/jobs/{job_id}/download-errors")
+def download_import_errors(job_id: str, claims: dict = Depends(require_role(["admin", "Super Admin"])), db: Session = Depends(get_db)):
+    from src.domain.onboarding.infrastructure.models import BulkImportJobDB, BulkImportErrorDB
+    job = db.query(BulkImportJobDB).filter_by(id=job_id).first()
+    if not job:
+        raise HTTPException(status_code=404, detail="Import job not found.")
+
+    errors = db.query(BulkImportErrorDB).filter_by(job_id=job_id).all()
+    
+    # Generate CSV stream
+    output = io.StringIO()
+    writer = csv.writer(output)
+    writer.writerow(["Row Index", "Row Identifier", "Column Name", "Invalid Value", "Error Message", "Suggested Fix"])
+    for e in errors:
+        writer.writerow([e.row_index, e.row_identifier, e.column_name, e.invalid_value, e.error_message, e.suggested_fix])
+    
+    output.seek(0)
+    return StreamingResponse(
+        io.BytesIO(output.getvalue().encode("utf-8")),
+        media_type="text/csv",
+        headers={"Content-Disposition": f"attachment; filename=import_errors_{job_id}.csv"}
+    )
+

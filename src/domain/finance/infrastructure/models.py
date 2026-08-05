@@ -19,7 +19,8 @@ from sqlalchemy.orm import relationship
 from datetime import datetime
 import uuid
 
-from src.shared.events.outbox import Base
+from src.shared.events.outbox import Base, BaseEntity
+from sqlalchemy import event as orm_event
 
 
 def _uuid() -> str:
@@ -632,3 +633,399 @@ class FinancialEventModel(Base):
     processed_at = Column(DateTime, nullable=True)
     processing_error = Column(Text, nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow)
+
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# MILESTONE 6: Finance & Fee Engine Hardening — New Models
+# All models extend BaseEntity for: tenant_id RLS, is_deleted soft-delete,
+# version OCC, created_at/updated_at/created_by/updated_by audit fields.
+# ═══════════════════════════════════════════════════════════════════════════════
+
+
+# ── M6 Enums ─────────────────────────────────────────────────────────────────
+
+class FeeInvoiceStatus(str, PyEnum):
+    DRAFT = "DRAFT"
+    ISSUED = "ISSUED"
+    PARTIALLY_PAID = "PARTIALLY_PAID"
+    PAID = "PAID"
+    OVERDUE = "OVERDUE"
+    CANCELLED = "CANCELLED"
+    WRITTEN_OFF = "WRITTEN_OFF"
+
+
+class FeePaymentStatus(str, PyEnum):
+    PENDING = "PENDING"
+    COMPLETED = "COMPLETED"
+    FAILED = "FAILED"
+    REVERSED = "REVERSED"
+
+
+class FeePaymentMode(str, PyEnum):
+    CASH = "CASH"
+    UPI = "UPI"
+    CARD = "CARD"
+    BANK_TRANSFER = "BANK_TRANSFER"
+    CHEQUE = "CHEQUE"
+    ONLINE = "ONLINE"
+    WALLET = "WALLET"
+    DD = "DD"
+
+
+class FeeRefundStatus(str, PyEnum):
+    PENDING = "PENDING"
+    APPROVED = "APPROVED"
+    COMPLETED = "COMPLETED"
+    REJECTED = "REJECTED"
+
+
+class ScholarshipType(str, PyEnum):
+    GOVERNMENT = "GOVERNMENT"
+    MERIT = "MERIT"
+    STAFF_BENEFIT = "STAFF_BENEFIT"
+    SIBLING = "SIBLING"
+    MANUAL = "MANUAL"
+    NEED_BASED = "NEED_BASED"
+    CUSTOM = "CUSTOM"
+
+
+class ScholarshipDiscountType(str, PyEnum):
+    FIXED = "FIXED"
+    PERCENTAGE = "PERCENTAGE"
+
+
+class InstallmentFrequency(str, PyEnum):
+    MONTHLY = "MONTHLY"
+    QUARTERLY = "QUARTERLY"
+    HALF_YEARLY = "HALF_YEARLY"
+    ANNUAL = "ANNUAL"
+    CUSTOM = "CUSTOM"
+
+
+class InstallmentStatus(str, PyEnum):
+    PENDING = "PENDING"
+    DUE = "DUE"
+    PAID = "PAID"
+    OVERDUE = "OVERDUE"
+    WAIVED = "WAIVED"
+
+
+class LedgerEntryType(str, PyEnum):
+    DEBIT = "DEBIT"
+    CREDIT = "CREDIT"
+
+
+class FeeAssignmentScope(str, PyEnum):
+    STUDENT = "STUDENT"
+    SECTION = "SECTION"
+    GRADE = "GRADE"
+    ACADEMIC_YEAR = "ACADEMIC_YEAR"
+
+
+# Deterministic scholarship precedence: lower number = higher priority
+SCHOLARSHIP_PRECEDENCE = {
+    "GOVERNMENT": 1,
+    "MERIT": 2,
+    "STAFF_BENEFIT": 3,
+    "SIBLING": 4,
+    "NEED_BASED": 5,
+    "MANUAL": 6,
+    "CUSTOM": 7,
+}
+
+
+# ── Invoice Sequence Counter ──────────────────────────────────────────────────
+
+class FeeInvoiceSequenceDB(BaseEntity):
+    """
+    Tenant-scoped sequential invoice counter.
+    Acquired under distributed lock for gap-safe atomic numbering.
+    """
+    __tablename__ = "finance_invoice_sequences"
+
+    academic_year_id = Column(String, nullable=True, index=True)
+    prefix = Column(String(20), default="INV", nullable=False)
+    last_sequence = Column(Integer, default=0, nullable=False)
+
+
+# ── Fee Invoice ───────────────────────────────────────────────────────────────
+
+class FeeInvoiceDB(BaseEntity):
+    """
+    Tenant-scoped fee invoice with OCC version and sequential numbering.
+    Immutable once status == PAID or CANCELLED.
+    """
+    __tablename__ = "finance_fee_invoices"
+
+    invoice_number = Column(String(60), nullable=False, index=True)
+    student_id = Column(String, nullable=False, index=True)
+    academic_year_id = Column(String, nullable=True, index=True)
+    fee_plan_id = Column(String, ForeignKey("finance_fee_plans.id"), nullable=True, index=True)
+    installment_id = Column(String, ForeignKey("finance_fee_installments.id"), nullable=True, index=True)
+    status = Column(SAEnum(FeeInvoiceStatus), default=FeeInvoiceStatus.DRAFT, nullable=False)
+    invoice_date = Column(Date, nullable=False)
+    due_date = Column(Date, nullable=False)
+    subtotal = Column(Numeric(14, 2), default=0, nullable=False)
+    discount_amount = Column(Numeric(14, 2), default=0, nullable=False)
+    scholarship_amount = Column(Numeric(14, 2), default=0, nullable=False)
+    late_fee_amount = Column(Numeric(14, 2), default=0, nullable=False)
+    tax_amount = Column(Numeric(14, 2), default=0, nullable=False)
+    total_amount = Column(Numeric(14, 2), default=0, nullable=False)
+    amount_paid = Column(Numeric(14, 2), default=0, nullable=False)
+    amount_outstanding = Column(Numeric(14, 2), default=0, nullable=False)
+    currency_code = Column(String(5), default="INR", nullable=False)
+    exchange_rate = Column(Numeric(10, 6), default=1.0, nullable=False)
+    idempotency_key = Column(String(80), nullable=True, index=True)
+    notes = Column(Text, nullable=True)
+    cancelled_reason = Column(String(300), nullable=True)
+
+    line_items = relationship("FeeInvoiceLineDB", back_populates="invoice",
+                              cascade="all, delete-orphan")
+    payments = relationship("FeePaymentDB", back_populates="invoice")
+    refunds = relationship("FeeRefundDB", back_populates="invoice")
+
+
+class FeeInvoiceLineDB(BaseEntity):
+    """Line item within a fee invoice."""
+    __tablename__ = "finance_fee_invoice_lines"
+
+    invoice_id = Column(String, ForeignKey("finance_fee_invoices.id"), nullable=False, index=True)
+    fee_category_id = Column(String, ForeignKey("finance_fee_categories.id"), nullable=True, index=True)
+    installment_id = Column(String, nullable=True, index=True)
+    description = Column(String(300), nullable=False)
+    quantity = Column(Numeric(8, 2), default=1, nullable=False)
+    unit_amount = Column(Numeric(14, 2), nullable=False)
+    discount_amount = Column(Numeric(14, 2), default=0)
+    scholarship_amount = Column(Numeric(14, 2), default=0)
+    tax_amount = Column(Numeric(14, 2), default=0)
+    line_total = Column(Numeric(14, 2), nullable=False)
+
+    invoice = relationship("FeeInvoiceDB", back_populates="line_items")
+
+
+# ── Fee Installment Schedule ──────────────────────────────────────────────────
+
+class FeeInstallmentDB(BaseEntity):
+    """
+    Installment schedule for a fee plan + academic year.
+    Monthly / Quarterly / Half-Yearly / Annual / Custom.
+    """
+    __tablename__ = "finance_fee_installments"
+
+    fee_plan_id = Column(String, ForeignKey("finance_fee_plans.id"), nullable=False, index=True)
+    academic_year_id = Column(String, nullable=True, index=True)
+    installment_number = Column(Integer, nullable=False)
+    frequency = Column(SAEnum(InstallmentFrequency), nullable=False)
+    due_date = Column(Date, nullable=False)
+    amount = Column(Numeric(14, 2), nullable=False)
+    late_fee_amount = Column(Numeric(14, 2), default=0)
+    grace_period_days = Column(Integer, default=0)
+    status = Column(SAEnum(InstallmentStatus), default=InstallmentStatus.PENDING, nullable=False)
+    description = Column(String(200), nullable=True)
+
+
+# ── Late Fee Rules ────────────────────────────────────────────────────────────
+
+class LateFeeRuleDB(BaseEntity):
+    """
+    Late fee rules: grace period + fixed/percentage penalty with max cap.
+    """
+    __tablename__ = "finance_late_fee_rules"
+
+    fee_plan_id = Column(String, ForeignKey("finance_fee_plans.id"), nullable=False, index=True)
+    grace_period_days = Column(Integer, default=0, nullable=False)
+    penalty_type = Column(String(20), default="FIXED", nullable=False)   # FIXED | PERCENTAGE
+    penalty_amount = Column(Numeric(12, 2), default=0)
+    penalty_percentage = Column(Float, default=0.0)
+    max_penalty_cap = Column(Numeric(12, 2), nullable=True)   # null = no cap
+    description = Column(String(300), nullable=True)
+
+
+# ── Scholarships & Discounts ──────────────────────────────────────────────────
+
+class ScholarshipDB(BaseEntity):
+    """
+    Scholarship / discount definition.
+    Deterministic precedence enforced by SCHOLARSHIP_PRECEDENCE dict.
+    """
+    __tablename__ = "finance_scholarships"
+
+    name = Column(String(200), nullable=False)
+    scholarship_type = Column(SAEnum(ScholarshipType), nullable=False)
+    discount_type = Column(SAEnum(ScholarshipDiscountType), nullable=False)
+    discount_value = Column(Numeric(12, 2), nullable=False)
+    max_discount_cap = Column(Numeric(12, 2), nullable=True)
+    applicable_fee_category_id = Column(String, ForeignKey("finance_fee_categories.id"), nullable=True)
+    academic_year_id = Column(String, nullable=True, index=True)
+    is_active = Column(Boolean, default=True)
+    description = Column(Text, nullable=True)
+    valid_from = Column(Date, nullable=True)
+    valid_to = Column(Date, nullable=True)
+
+
+class StudentScholarshipDB(BaseEntity):
+    """Per-student scholarship assignment with effective dates."""
+    __tablename__ = "finance_student_scholarships"
+
+    student_id = Column(String, nullable=False, index=True)
+    scholarship_id = Column(String, ForeignKey("finance_scholarships.id"), nullable=False, index=True)
+    academic_year_id = Column(String, nullable=True, index=True)
+    effective_from = Column(Date, nullable=True)
+    effective_to = Column(Date, nullable=True)
+    applied_amount = Column(Numeric(12, 2), nullable=True)
+    approved_by = Column(String, nullable=True)
+    notes = Column(Text, nullable=True)
+
+    scholarship = relationship("ScholarshipDB")
+
+
+# ── Fee Payment ───────────────────────────────────────────────────────────────
+
+class FeePaymentDB(BaseEntity):
+    """
+    Payment against a fee invoice (partial/full/advance).
+    Immutable once COMPLETED — protected by ORM before_update event.
+    """
+    __tablename__ = "finance_fee_payments"
+
+    payment_number = Column(String(60), nullable=False, index=True)
+    invoice_id = Column(String, ForeignKey("finance_fee_invoices.id"), nullable=False, index=True)
+    student_id = Column(String, nullable=False, index=True)
+    payment_date = Column(Date, nullable=False)
+    amount = Column(Numeric(14, 2), nullable=False)
+    payment_mode = Column(SAEnum(FeePaymentMode), nullable=False)
+    status = Column(SAEnum(FeePaymentStatus), default=FeePaymentStatus.COMPLETED, nullable=False)
+    transaction_reference = Column(String(100), nullable=True)
+    received_by = Column(String, nullable=True)
+    is_advance = Column(Boolean, default=False)
+    currency_code = Column(String(5), default="INR", nullable=False)
+    exchange_rate = Column(Numeric(10, 6), default=1.0, nullable=False)
+    idempotency_key = Column(String(80), nullable=True, index=True)
+    notes = Column(Text, nullable=True)
+
+    invoice = relationship("FeeInvoiceDB", back_populates="payments")
+
+
+# ── Fee Refund ────────────────────────────────────────────────────────────────
+
+class FeeRefundDB(BaseEntity):
+    """
+    Refund workflow: PENDING -> APPROVED -> COMPLETED.
+    Completion auto-creates reversing ledger entries.
+    Never directly edits historical payment records.
+    """
+    __tablename__ = "finance_fee_refunds"
+
+    refund_number = Column(String(60), nullable=False, index=True)
+    invoice_id = Column(String, ForeignKey("finance_fee_invoices.id"), nullable=False, index=True)
+    payment_id = Column(String, ForeignKey("finance_fee_payments.id"), nullable=True, index=True)
+    student_id = Column(String, nullable=False, index=True)
+    refund_amount = Column(Numeric(14, 2), nullable=False)
+    status = Column(SAEnum(FeeRefundStatus), default=FeeRefundStatus.PENDING, nullable=False)
+    reason = Column(String(500), nullable=True)
+    approved_by = Column(String, nullable=True)
+    approved_at = Column(DateTime, nullable=True)
+    completed_at = Column(DateTime, nullable=True)
+    reversal_ledger_entry_id = Column(String, nullable=True)
+    idempotency_key = Column(String(80), nullable=True, index=True)
+    notes = Column(Text, nullable=True)
+
+    invoice = relationship("FeeInvoiceDB", back_populates="refunds")
+
+
+# ── Double-Entry Ledger ───────────────────────────────────────────────────────
+
+class FeeLedgerEntryDB(BaseEntity):
+    """
+    Immutable double-entry fee ledger.
+    Every financial event creates DEBIT + CREDIT pairs.
+    Corrections are reversal entries — never UPDATE or DELETE.
+    Protected by ORM events below.
+    """
+    __tablename__ = "finance_fee_ledger"
+
+    transaction_id = Column(String(80), nullable=False, index=True)
+    entry_type = Column(SAEnum(LedgerEntryType), nullable=False)
+    student_id = Column(String, nullable=False, index=True)
+    invoice_id = Column(String, ForeignKey("finance_fee_invoices.id"), nullable=True, index=True)
+    payment_id = Column(String, ForeignKey("finance_fee_payments.id"), nullable=True, index=True)
+    refund_id = Column(String, ForeignKey("finance_fee_refunds.id"), nullable=True, index=True)
+    amount = Column(Numeric(14, 2), nullable=False)
+    description = Column(String(400), nullable=False)
+    entry_date = Column(Date, nullable=False)
+    source_event = Column(String(80), nullable=False)
+    is_reversal = Column(Boolean, default=False)
+    reversal_of_id = Column(String, nullable=True)
+    academic_year_id = Column(String, nullable=True, index=True)
+
+
+# ── Immutable Audit History ───────────────────────────────────────────────────
+
+class FeeAuditHistoryDB(BaseEntity):
+    """
+    Write-once immutable audit trail for all finance operations.
+    ORM events below prevent any UPDATE or DELETE.
+    """
+    __tablename__ = "finance_fee_audit_history"
+
+    entity_type = Column(String(60), nullable=False)
+    entity_id = Column(String, nullable=False, index=True)
+    action = Column(String(60), nullable=False)
+    previous_state = Column(Text, nullable=True)
+    new_state = Column(Text, nullable=True)
+    changed_by = Column(String, nullable=True)
+    changed_at = Column(DateTime, nullable=False)
+    correlation_id = Column(String(80), nullable=True)
+    notes = Column(String(500), nullable=True)
+
+
+# ── Fee Assignment ────────────────────────────────────────────────────────────
+
+class FeeAssignmentDB(BaseEntity):
+    """
+    Dynamic fee plan assignment: per student / section / grade / academic year.
+    Supports bulk background assignment.
+    """
+    __tablename__ = "finance_fee_assignments"
+
+    fee_plan_id = Column(String, ForeignKey("finance_fee_plans.id"), nullable=False, index=True)
+    scope = Column(SAEnum(FeeAssignmentScope), nullable=False)
+    scope_id = Column(String, nullable=False, index=True)
+    academic_year_id = Column(String, nullable=True, index=True)
+    effective_from = Column(Date, nullable=True)
+    effective_to = Column(Date, nullable=True)
+    is_active = Column(Boolean, default=True)
+    assigned_by = Column(String, nullable=True)
+    notes = Column(String(400), nullable=True)
+
+
+# ── ORM Immutability Events ───────────────────────────────────────────────────
+
+@orm_event.listens_for(FeeLedgerEntryDB, "before_update")
+def _block_ledger_update(mapper, connection, target):
+    raise ValueError(
+        f"FeeLedgerEntry {target.id} is immutable. "
+        "Ledger entries cannot be updated. Create a reversal entry instead."
+    )
+
+
+@orm_event.listens_for(FeeLedgerEntryDB, "before_delete")
+def _block_ledger_delete(mapper, connection, target):
+    raise ValueError(
+        f"FeeLedgerEntry {target.id} is immutable. "
+        "Ledger entries cannot be deleted. Create a reversal entry instead."
+    )
+
+
+@orm_event.listens_for(FeeAuditHistoryDB, "before_update")
+def _block_audit_update(mapper, connection, target):
+    raise ValueError(
+        f"FeeAuditHistory {target.id} is write-once. Updates are not permitted."
+    )
+
+
+@orm_event.listens_for(FeeAuditHistoryDB, "before_delete")
+def _block_audit_delete(mapper, connection, target):
+    raise ValueError(
+        f"FeeAuditHistory {target.id} is write-once. Deletes are not permitted."
+    )

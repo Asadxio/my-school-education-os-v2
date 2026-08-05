@@ -56,6 +56,7 @@ class MarksEntryCreateSchema(BaseModel):
     is_absent: bool = False
     is_exempted: bool = False
     entered_by: str
+    version: Optional[int] = None
 
 class GradeBoundaryCreateSchema(BaseModel):
     grade_scale_id: str
@@ -118,12 +119,15 @@ class ModerationRequestCreateSchema(BaseModel):
     requested_by: str
     reason: str
     proposed_marks: Optional[float] = None
+    version: Optional[int] = None
 
 class ModerationDecideSchema(BaseModel):
     decided_by: str
     decision: ModerationDecision
     decision_remarks: Optional[str] = None
     approved_marks: Optional[float] = None
+    version: Optional[int] = None
+    entry_version: Optional[int] = None
 
 class LockMarksSchema(BaseModel):
     locked_by: str
@@ -209,6 +213,7 @@ class StudentResultResponseSchema(BaseModel):
     class_id: str
     section_id: str
     result_version: int
+    previous_result_id: Optional[str] = None
     percentage: Optional[float]
     grade: Optional[str]
     gpa: Optional[float]

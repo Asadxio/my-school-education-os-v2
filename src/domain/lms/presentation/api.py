@@ -1,231 +1,441 @@
-from typing import List, Optional
-from fastapi import APIRouter, Depends, HTTPException, status, Query
-from sqlalchemy.orm import Session
+"""
+Phase 3.3 — Milestone 14: Learning Management System (LMS) & Digital Classroom Engine
+REST API Router (/api/v1/lms)
 
-from src.domain.lms.application.services import LMSService
-from src.domain.lms.presentation.schemas import (
-    CourseworkCreateSchema, CourseworkResponseSchema,
-    RubricCreateSchema, RubricResponseSchema,
-    SubmissionCreateSchema, SubmissionResponseSchema,
-    SubmissionAttachmentCreateSchema, GradeSubmissionSchema,
-    TeacherFeedbackResponseSchema, ResubmissionPolicyCreateSchema,
+RBAC Protected:
+  - Super Admin, Admin, Teacher, Student, Parent, Admissions Officer, Principal, Finance Manager
+Tenant Resolution:
+  - Exclusively resolved via TenantContext / JWT claims (never accepted from request payload)
+"""
+
+from datetime import date, datetime
+from typing import List, Optional, Dict, Any
+from pydantic import BaseModel, Field
+from fastapi import APIRouter, Depends, HTTPException, Query, status
+
+from src.shared.auth.dependencies import require_auth, require_role
+from src.shared.auth.tenant import TenantContext, UserContext
+from src.shared.unit_of_work import UnitOfWork
+
+from src.domain.lms.application.lms_service import (
+    CourseService, SubjectService, LessonService, StudyMaterialService,
+    LiveClassService, AssignmentService, EvaluationService, QuizService,
+    DiscussionService, AnnouncementService, EnrollmentService, ProgressService,
+    CertificateService, LMSSearchService, AnalyticsService, TeacherDashboardService,
+    StudentDashboardService, ParentDashboardService, AuditReconciliationService,
+    StorageAbstractionService, VideoProviderService, OfflineSyncService
 )
-from src.shared.domain.enums import CourseworkStatus, SubmissionStatus
-from src.shared.events.outbox import SessionLocal
 
-router = APIRouter(prefix="/api/v1/lms", tags=["Learning Management System (LMS) Engine"])
+router = APIRouter(prefix="/api/v1/lms", tags=["LMS & Digital Classroom Engine V1"])
 
 
-def get_db():
-    db = SessionLocal()
+def get_uow() -> UnitOfWork:
+    return UnitOfWork()
+
+
+def get_current_claims(claims: dict = Depends(require_auth)) -> dict:
+    tenant_id = claims.get("tenant_id") or TenantContext.get_tenant_id()
+    if tenant_id:
+        TenantContext.set_tenant_id(tenant_id)
+    user_id = claims.get("sub") or claims.get("user_id") or UserContext.get_user_id()
+    if user_id:
+        UserContext.set_user_id(user_id)
+    return claims
+
+
+# ── SCHEMAS ───────────────────────────────────────────────────────────────────
+
+class CreateCourseRequest(BaseModel):
+    title: str
+    teacher_id: str
+    description: Optional[str] = None
+    category_id: Optional[str] = None
+
+
+class CreateSubjectRequest(BaseModel):
+    course_id: str
+    name: str
+    code: str
+
+
+class CreateLessonRequest(BaseModel):
+    chapter_id: str
+    title: str
+    lesson_number: int = 1
+    content_body: str = ""
+
+
+class UploadMaterialRequest(BaseModel):
+    lesson_id: str
+    title: str
+    file_type: str = "PDF"
+    storage_key: str
+    provider: str = "S3"
+
+
+class ScheduleLiveClassRequest(BaseModel):
+    course_id: str
+    title: str
+    scheduled_start: datetime
+    scheduled_end: datetime
+    provider: str = "ZOOM"
+
+
+class CreateAssignmentRequest(BaseModel):
+    course_id: str
+    title: str
+    due_date: datetime
+    total_marks: float = 100.0
+
+
+class SubmitAssignmentRequest(BaseModel):
+    assignment_id: str
+    student_id: str
+    submission_text: Optional[str] = None
+
+
+class EvaluateSubmissionRequest(BaseModel):
+    marks_obtained: float
+    feedback: str
+
+
+class CreateQuizRequest(BaseModel):
+    course_id: str
+    title: str
+    time_limit_minutes: int = 30
+
+
+class SubmitQuizAttemptRequest(BaseModel):
+    quiz_id: str
+    student_id: str
+    answers: Dict[str, str] = {}
+
+
+class CreateDiscussionThreadRequest(BaseModel):
+    course_id: str
+    title: str
+    body: str
+
+
+class PostAnnouncementRequest(BaseModel):
+    course_id: str
+    title: str
+    content: str
+
+
+class EnrollStudentRequest(BaseModel):
+    course_id: str
+    student_id: str
+
+
+class UpdateProgressRequest(BaseModel):
+    student_id: str
+    course_id: str
+    progress_percentage: float
+    time_spent_minutes: int = 15
+
+
+class GenerateCertificateRequest(BaseModel):
+    course_id: str
+    student_id: str
+
+
+class CreateOfflineManifestRequest(BaseModel):
+    student_id: str
+    course_id: str
+
+
+# ── ENDPOINTS ─────────────────────────────────────────────────────────────────
+
+# 1. COURSES, SUBJECTS, LESSONS & MATERIALS
+
+@router.post("/courses", response_model=dict, status_code=status.HTTP_201_CREATED)
+def create_course(
+    payload: CreateCourseRequest,
+    uow: UnitOfWork = Depends(get_uow),
+    claims: dict = Depends(require_role(["Super Admin", "admin", "Teacher"]))
+):
+    svc = CourseService(uow)
+    return svc.create_course(payload.title, payload.teacher_id, payload.description, payload.category_id)
+
+
+@router.post("/courses/{id}/publish", response_model=dict)
+def publish_course(
+    id: str,
+    uow: UnitOfWork = Depends(get_uow),
+    claims: dict = Depends(require_role(["Super Admin", "admin", "Teacher"]))
+):
+    svc = CourseService(uow)
     try:
-        yield db
-    finally:
-        db.close()
+        return svc.publish_course(id)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
 
 
-# ════════════════════════════════════════════════════════════
-# 1. Coursework & Assignments (CTO #1, #6, #10)
-# ════════════════════════════════════════════════════════════
-
-@router.post("/coursework", response_model=CourseworkResponseSchema, status_code=status.HTTP_201_CREATED)
-def create_coursework(
-    req: CourseworkCreateSchema,
-    tenant_id: str = Query(default="default"),
-    db: Session = Depends(get_db),
+@router.get("/courses", response_model=List[dict])
+def list_courses(
+    uow: UnitOfWork = Depends(get_uow),
+    claims: dict = Depends(get_current_claims)
 ):
-    svc = LMSService(db)
-    return svc.create_coursework(
-        tenant_id=tenant_id, campus_id=req.campus_id, title=req.title,
-        description=req.description, subject_id=req.subject_id,
-        class_id=req.class_id, section_id=req.section_id, teacher_id=req.teacher_id,
-        due_date=req.due_date, max_marks=req.max_marks, pass_marks=req.pass_marks,
-        coursework_type=req.coursework_type, rubric_id=req.rubric_id,
-        sync_to_gradebook=req.sync_to_gradebook,
-    )
+    svc = CourseService(uow)
+    return svc.list_courses()
 
 
-@router.get("/coursework", response_model=List[CourseworkResponseSchema])
-def list_coursework(
-    campus_id: str = Query(...),
-    tenant_id: str = Query(default="default"),
-    class_id: Optional[str] = Query(default=None),
-    section_id: Optional[str] = Query(default=None),
-    subject_id: Optional[str] = Query(default=None),
-    status: Optional[CourseworkStatus] = Query(default=None),
-    db: Session = Depends(get_db),
+@router.post("/subjects", response_model=dict, status_code=status.HTTP_201_CREATED)
+def create_subject(
+    payload: CreateSubjectRequest,
+    uow: UnitOfWork = Depends(get_uow),
+    claims: dict = Depends(require_role(["Super Admin", "admin", "Teacher"]))
 ):
-    svc = LMSService(db)
-    return svc.coursework_repo.list_coursework(tenant_id, campus_id, class_id, section_id, subject_id, status)
+    svc = SubjectService(uow)
+    return svc.create_subject(payload.course_id, payload.name, payload.code)
 
 
-@router.get("/coursework/{coursework_id}", response_model=CourseworkResponseSchema)
-def get_coursework(
-    coursework_id: str,
-    tenant_id: str = Query(default="default"),
-    db: Session = Depends(get_db),
+@router.post("/lessons", response_model=dict, status_code=status.HTTP_201_CREATED)
+def create_lesson(
+    payload: CreateLessonRequest,
+    uow: UnitOfWork = Depends(get_uow),
+    claims: dict = Depends(require_role(["Super Admin", "admin", "Teacher"]))
 ):
-    svc = LMSService(db)
-    cw = svc.coursework_repo.get_by_id(coursework_id, tenant_id)
-    if not cw:
-        raise HTTPException(status_code=404, detail="Coursework not found")
-    return cw
+    svc = LessonService(uow)
+    return svc.create_lesson(payload.chapter_id, payload.title, payload.lesson_number, payload.content_body)
 
 
-@router.patch("/coursework/{coursework_id}/publish", response_model=CourseworkResponseSchema)
-def publish_coursework(
-    coursework_id: str,
+@router.post("/materials", response_model=dict, status_code=status.HTTP_201_CREATED)
+def upload_material(
+    payload: UploadMaterialRequest,
+    uow: UnitOfWork = Depends(get_uow),
+    claims: dict = Depends(require_role(["Super Admin", "admin", "Teacher"]))
+):
+    svc = StudyMaterialService(uow)
+    return svc.upload_material(payload.lesson_id, payload.title, payload.file_type, payload.storage_key, payload.provider)
+
+
+# 2. LIVE CLASSES & RECORDINGS
+
+@router.post("/live-classes", response_model=dict, status_code=status.HTTP_201_CREATED)
+def schedule_live_class(
+    payload: ScheduleLiveClassRequest,
+    uow: UnitOfWork = Depends(get_uow),
+    claims: dict = Depends(require_role(["Super Admin", "admin", "Teacher"]))
+):
+    svc = LiveClassService(uow)
+    return svc.schedule_live_class(payload.course_id, payload.title, payload.scheduled_start, payload.scheduled_end, payload.provider)
+
+
+@router.post("/live-classes/{id}/end", response_model=dict)
+def end_live_class(
+    id: str,
+    uow: UnitOfWork = Depends(get_uow),
+    claims: dict = Depends(require_role(["Super Admin", "admin", "Teacher"]))
+):
+    svc = LiveClassService(uow)
+    try:
+        return svc.end_live_class(id)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+
+# 3. ASSIGNMENTS & EVALUATIONS
+
+@router.post("/assignments", response_model=dict, status_code=status.HTTP_201_CREATED)
+def create_assignment(
+    payload: CreateAssignmentRequest,
+    uow: UnitOfWork = Depends(get_uow),
+    claims: dict = Depends(require_role(["Super Admin", "admin", "Teacher"]))
+):
+    svc = AssignmentService(uow)
+    return svc.create_assignment(payload.course_id, payload.title, payload.due_date, payload.total_marks)
+
+
+@router.post("/assignments/{id}/submit", response_model=dict)
+def submit_assignment(
+    id: str,
+    payload: SubmitAssignmentRequest,
+    uow: UnitOfWork = Depends(get_uow),
+    claims: dict = Depends(get_current_claims)
+):
+    svc = AssignmentService(uow)
+    return svc.submit_assignment(id, payload.student_id, payload.submission_text)
+
+
+@router.post("/submissions/{id}/evaluate", response_model=dict)
+def evaluate_submission(
+    id: str,
+    payload: EvaluateSubmissionRequest,
+    uow: UnitOfWork = Depends(get_uow),
+    claims: dict = Depends(require_role(["Super Admin", "admin", "Teacher"]))
+):
+    svc = EvaluationService(uow)
+    try:
+        return svc.evaluate_submission(id, payload.marks_obtained, payload.feedback)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+
+# 4. QUIZZES & ATTEMPTS
+
+@router.post("/quizzes", response_model=dict, status_code=status.HTTP_201_CREATED)
+def create_quiz(
+    payload: CreateQuizRequest,
+    uow: UnitOfWork = Depends(get_uow),
+    claims: dict = Depends(require_role(["Super Admin", "admin", "Teacher"]))
+):
+    svc = QuizService(uow)
+    return svc.create_quiz(payload.course_id, payload.title, payload.time_limit_minutes)
+
+
+@router.post("/quizzes/{id}/attempt", response_model=dict)
+def submit_quiz_attempt(
+    id: str,
+    payload: SubmitQuizAttemptRequest,
+    uow: UnitOfWork = Depends(get_uow),
+    claims: dict = Depends(get_current_claims)
+):
+    svc = QuizService(uow)
+    return svc.submit_quiz_attempt(id, payload.student_id, payload.answers)
+
+
+# 5. DISCUSSIONS & ANNOUNCEMENTS
+
+@router.post("/discussions/threads", response_model=dict, status_code=status.HTTP_201_CREATED)
+def create_discussion_thread(
+    payload: CreateDiscussionThreadRequest,
+    uow: UnitOfWork = Depends(get_uow),
+    claims: dict = Depends(get_current_claims)
+):
+    svc = DiscussionService(uow)
+    return svc.create_thread(payload.course_id, payload.title, payload.body)
+
+
+@router.post("/announcements", response_model=dict, status_code=status.HTTP_201_CREATED)
+def post_announcement(
+    payload: PostAnnouncementRequest,
+    uow: UnitOfWork = Depends(get_uow),
+    claims: dict = Depends(require_role(["Super Admin", "admin", "Teacher"]))
+):
+    svc = AnnouncementService(uow)
+    return svc.post_announcement(payload.course_id, payload.title, payload.content)
+
+
+# 6. ENROLLMENTS, PROGRESS & CERTIFICATES
+
+@router.post("/enrollments", response_model=dict, status_code=status.HTTP_201_CREATED)
+def enroll_student(
+    payload: EnrollStudentRequest,
+    uow: UnitOfWork = Depends(get_uow),
+    claims: dict = Depends(get_current_claims)
+):
+    svc = EnrollmentService(uow)
+    return svc.enroll_student(payload.course_id, payload.student_id)
+
+
+@router.post("/progress/update", response_model=dict)
+def update_progress(
+    payload: UpdateProgressRequest,
+    uow: UnitOfWork = Depends(get_uow),
+    claims: dict = Depends(get_current_claims)
+):
+    svc = ProgressService(uow)
+    return svc.update_progress(payload.student_id, payload.course_id, payload.progress_percentage, payload.time_spent_minutes)
+
+
+@router.post("/certificates/generate", response_model=dict, status_code=status.HTTP_201_CREATED)
+def generate_certificate(
+    payload: GenerateCertificateRequest,
+    uow: UnitOfWork = Depends(get_uow),
+    claims: dict = Depends(require_role(["Super Admin", "admin", "Teacher", "Principal"]))
+):
+    svc = CertificateService(uow)
+    return svc.generate_certificate(payload.course_id, payload.student_id)
+
+
+@router.get("/certificates/verify/{certificate_number}", response_model=dict)
+def verify_certificate(
+    certificate_number: str,
+    uow: UnitOfWork = Depends(get_uow)
+):
+    svc = CertificateService(uow)
+    return svc.verify_certificate(certificate_number)
+
+
+# 7. SEARCH, ABSTRACTIONS & OFFLINE SYNC
+
+@router.get("/search", response_model=dict)
+def search_lms(
+    q: str = Query(...),
+    uow: UnitOfWork = Depends(get_uow),
+    claims: dict = Depends(get_current_claims)
+):
+    svc = LMSSearchService(uow)
+    return svc.search_lms(q)
+
+
+@router.get("/abstractions/storage-metadata", response_model=dict)
+def get_storage_metadata(provider: str = "S3", key: str = "doc.pdf"):
+    return StorageAbstractionService.get_metadata(provider, key)
+
+
+@router.get("/abstractions/video-metadata", response_model=dict)
+def get_video_metadata(provider: str = "YOUTUBE", url: str = "https://youtube.com/watch?v=123"):
+    return VideoProviderService.get_video_metadata(provider, url)
+
+
+@router.post("/offline/download-manifest", response_model=dict)
+def create_download_manifest(
+    payload: CreateOfflineManifestRequest,
+    uow: UnitOfWork = Depends(get_uow),
+    claims: dict = Depends(get_current_claims)
+):
+    svc = OfflineSyncService(uow)
+    return svc.create_download_manifest(payload.student_id, payload.course_id)
+
+
+# 8. PORTALS, ANALYTICS & AUDIT
+
+@router.get("/portal/parent/progress", response_model=dict)
+def get_parent_progress(
+    student_id: str = Query(...),
+    uow: UnitOfWork = Depends(get_uow),
+    claims: dict = Depends(get_current_claims)
+):
+    svc = ParentDashboardService(uow)
+    return svc.get_parent_progress(student_id)
+
+
+@router.get("/portal/student/dashboard", response_model=dict)
+def get_student_dashboard(
+    student_id: str = Query(...),
+    uow: UnitOfWork = Depends(get_uow),
+    claims: dict = Depends(get_current_claims)
+):
+    svc = StudentDashboardService(uow)
+    return svc.get_dashboard(student_id)
+
+
+@router.get("/portal/teacher/dashboard", response_model=dict)
+def get_teacher_dashboard(
     teacher_id: str = Query(...),
-    tenant_id: str = Query(default="default"),
-    db: Session = Depends(get_db),
+    uow: UnitOfWork = Depends(get_uow),
+    claims: dict = Depends(require_role(["Super Admin", "admin", "Teacher"]))
 ):
-    svc = LMSService(db)
-    try:
-        return svc.publish_coursework(coursework_id, tenant_id, teacher_id)
-    except ValueError as e:
-        raise HTTPException(status_code=400, detail=str(e))
+    svc = TeacherDashboardService(uow)
+    return svc.get_dashboard(teacher_id)
 
 
-@router.post("/coursework/{coursework_id}/duplicate", response_model=CourseworkResponseSchema,
-             status_code=status.HTTP_201_CREATED)
-def duplicate_coursework(
-    coursework_id: str,
-    new_teacher_id: str = Query(...),
-    tenant_id: str = Query(default="default"),
-    db: Session = Depends(get_db),
+@router.get("/analytics/dashboard", response_model=dict)
+def get_analytics_dashboard(
+    uow: UnitOfWork = Depends(get_uow),
+    claims: dict = Depends(require_role(["Super Admin", "admin", "Teacher", "Principal"]))
 ):
-    svc = LMSService(db)
-    try:
-        return svc.duplicate_coursework(coursework_id, tenant_id, new_teacher_id)
-    except ValueError as e:
-        raise HTTPException(status_code=400, detail=str(e))
+    svc = AnalyticsService(uow)
+    return svc.get_lms_analytics()
 
 
-# ════════════════════════════════════════════════════════════
-# 2. Rubrics (CTO #2)
-# ════════════════════════════════════════════════════════════
-
-@router.post("/rubrics", response_model=RubricResponseSchema, status_code=status.HTTP_201_CREATED)
-def create_rubric(
-    req: RubricCreateSchema,
-    tenant_id: str = Query(default="default"),
-    db: Session = Depends(get_db),
+@router.get("/audit/reconciliation", response_model=dict)
+def reconcile_lms_audit(
+    uow: UnitOfWork = Depends(get_uow),
+    claims: dict = Depends(require_role(["Super Admin", "admin", "Teacher", "Admissions Officer"]))
 ):
-    svc = LMSService(db)
-    crit_dicts = [c.model_dump() for c in req.criteria]
-    return svc.create_rubric(tenant_id, req.name, req.description, crit_dicts)
-
-
-@router.get("/rubrics/{rubric_id}", response_model=RubricResponseSchema)
-def get_rubric(
-    rubric_id: str,
-    tenant_id: str = Query(default="default"),
-    db: Session = Depends(get_db),
-):
-    svc = LMSService(db)
-    rubric = svc.rubric_repo.get_rubric_by_id(rubric_id, tenant_id)
-    if not rubric:
-        raise HTTPException(status_code=404, detail="Rubric not found")
-    return rubric
-
-
-# ════════════════════════════════════════════════════════════
-# 3. Submissions, Attachments & Versioning (CTO #3, #4, #5, #12)
-# ════════════════════════════════════════════════════════════
-
-@router.post("/coursework/{coursework_id}/submissions", response_model=SubmissionResponseSchema,
-             status_code=status.HTTP_201_CREATED)
-def submit_coursework(
-    coursework_id: str,
-    req: SubmissionCreateSchema,
-    tenant_id: str = Query(default="default"),
-    db: Session = Depends(get_db),
-):
-    svc = LMSService(db)
-    try:
-        return svc.submit_coursework(tenant_id, coursework_id, req.student_id, req.text_content)
-    except ValueError as e:
-        raise HTTPException(status_code=400, detail=str(e))
-
-
-@router.get("/coursework/{coursework_id}/submissions", response_model=List[SubmissionResponseSchema])
-def list_coursework_submissions(
-    coursework_id: str,
-    tenant_id: str = Query(default="default"),
-    db: Session = Depends(get_db),
-):
-    svc = LMSService(db)
-    return svc.submission_repo.list_by_coursework(coursework_id, tenant_id)
-
-
-@router.get("/submissions/student/{student_id}", response_model=List[SubmissionResponseSchema])
-def list_student_submissions(
-    student_id: str,
-    tenant_id: str = Query(default="default"),
-    db: Session = Depends(get_db),
-):
-    svc = LMSService(db)
-    return svc.submission_repo.list_by_student(student_id, tenant_id)
-
-
-@router.post("/submissions/{submission_id}/attachments", status_code=status.HTTP_201_CREATED)
-def add_submission_attachment(
-    submission_id: str,
-    req: SubmissionAttachmentCreateSchema,
-    tenant_id: str = Query(default="default"),
-    db: Session = Depends(get_db),
-):
-    svc = LMSService(db)
-    att = svc.add_submission_attachment(
-        tenant_id, submission_id, req.file_name, req.mime_type, req.size_bytes, req.storage_key
-    )
-    return {"id": att.id, "file_name": att.file_name, "checksum": att.checksum, "virus_scan_status": att.virus_scan_status.value}
-
-
-# ════════════════════════════════════════════════════════════
-# 4. Grading & Teacher Feedback (CTO #2, #7, #1)
-# ════════════════════════════════════════════════════════════
-
-@router.post("/submissions/{submission_id}/grade", response_model=TeacherFeedbackResponseSchema,
-             status_code=status.HTTP_201_CREATED)
-def grade_submission(
-    submission_id: str,
-    req: GradeSubmissionSchema,
-    tenant_id: str = Query(default="default"),
-    db: Session = Depends(get_db),
-):
-    svc = LMSService(db)
-    try:
-        return svc.grade_submission(
-            tenant_id=tenant_id, submission_id=submission_id, grader_id=req.grader_id,
-            marks_obtained=req.marks_obtained, letter_grade=req.letter_grade,
-            feedback_text=req.feedback_text, attachment_url=req.attachment_url,
-            criterion_scores=req.criterion_scores,
-        )
-    except ValueError as e:
-        raise HTTPException(status_code=400, detail=str(e))
-
-
-# ════════════════════════════════════════════════════════════
-# 5. Learning Analytics & Student Timeline (CTO #8, #9, #10, #13)
-# ════════════════════════════════════════════════════════════
-
-@router.get("/analytics/student/{student_id}")
-def get_student_analytics(
-    student_id: str,
-    tenant_id: str = Query(default="default"),
-    db: Session = Depends(get_db),
-):
-    svc = LMSService(db)
-    return svc.get_student_analytics(tenant_id, student_id)
-
-
-@router.get("/timeline/student/{student_id}")
-def get_student_timeline(
-    student_id: str,
-    campus_id: str = Query(...),
-    tenant_id: str = Query(default="default"),
-    db: Session = Depends(get_db),
-):
-    svc = LMSService(db)
-    return svc.get_student_timeline(tenant_id, campus_id, student_id)
+    svc = AuditReconciliationService(uow)
+    return svc.reconcile_lms_audit()

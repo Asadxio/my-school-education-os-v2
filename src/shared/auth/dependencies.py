@@ -8,7 +8,7 @@ from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from src.shared.auth.tenant import TenantContext, UserContext, TenantResolver
 from src.shared.auth.jwt_validator import validate_token
-from fastapi import Header
+from fastapi import Header, Request
 
 logger = logging.getLogger(__name__)
 
@@ -16,6 +16,7 @@ logger = logging.getLogger(__name__)
 oauth2_scheme = HTTPBearer(auto_error=False)
 
 async def require_auth(
+    request: Request,
     credentials: HTTPAuthorizationCredentials | None = Depends(oauth2_scheme),
     x_tenant_id: str | None = Header(None)
 ) -> dict:
@@ -40,7 +41,9 @@ async def require_auth(
         UserContext.set_user_id(user_id)
         
     # 2. Resolve tenant
-    tenant_id = claims.get("tenant_id") or x_tenant_id or "default"
+    jwt_tenant_id = claims.get("tenant_id")
+    host = request.headers.get("host")
+    tenant_id = TenantResolver.resolve_tenant(host=host, x_tenant_id=x_tenant_id, jwt_tenant_id=jwt_tenant_id)
     
     if not TenantResolver.validate_tenant(tenant_id):
         raise HTTPException(status_code=400, detail="Invalid Tenant ID")
@@ -85,3 +88,39 @@ def require_role(required_roles: str | list) -> Callable[[dict], dict]:
         return claims
         
     return role_checker
+
+
+def require_permission(required_permission: str) -> Callable[[dict], dict]:
+    """
+    Dependency factory for fine-grained permissions.
+    Checks the user's resolved permission list in the database.
+    """
+    async def permission_checker(claims: dict = Depends(require_auth)) -> dict:
+        user_id = claims.get("sub")
+        tenant_id = claims.get("tenant_id", "default")
+        
+        from src.shared.events.outbox import SessionLocal
+        from src.domain.auth.application.permission_resolver import PermissionResolver
+        
+        db = SessionLocal()
+        try:
+            # Bypass check if user is Super Admin
+            realm_access = claims.get("realm_access", {})
+            roles = realm_access.get("roles", [])
+            if "Super Admin" in roles or "super_admin" in roles:
+                return claims
+
+            has_perm = PermissionResolver.has_permission(db, user_id, tenant_id, required_permission)
+            if not has_perm:
+                logger.warning(
+                    f"Access denied: user {user_id} lacks required permission '{required_permission}'"
+                )
+                raise HTTPException(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    detail=f"Insufficient permissions. Required permission: {required_permission}",
+                )
+        finally:
+            db.close()
+        return claims
+        
+    return permission_checker

@@ -1,4 +1,4 @@
-from sqlalchemy import Column, String, Date, Time, DateTime, ForeignKey, Enum, Boolean, Index
+from sqlalchemy import Column, String, Date, Time, DateTime, ForeignKey, Enum, Boolean, Index, UniqueConstraint, Integer
 from src.shared.events.outbox import BaseEntity
 from src.shared.domain.enums import (
     AttendanceStatus,
@@ -45,9 +45,28 @@ class AttendanceCorrectionModel(BaseEntity):
     old_status = Column(Enum(AttendanceStatus), nullable=False)
     new_status = Column(Enum(AttendanceStatus), nullable=False)
     reason = Column(String, nullable=False)
+    requested_by = Column(String, nullable=False)
     status = Column(Enum(ApprovalStatus), nullable=False, default=ApprovalStatus.PENDING, index=True)
     approved_by = Column(String, nullable=True)
     approved_at = Column(DateTime, nullable=True)
+
+
+class AttendanceDeviceQueueModel(BaseEntity):
+    __tablename__ = "attendance_device_queue"
+
+    device_id = Column(String, nullable=False, index=True)
+    scan_sequence = Column(sa_Integer := sa_Integer if 'sa_Integer' in locals() else Integer, nullable=False)
+    rfid_card_id = Column(String, nullable=False, index=True)
+    scan_time = Column(DateTime, nullable=False)
+    sync_status = Column(String, nullable=False, default="PENDING", index=True)
+    retry_count = Column(Integer, nullable=False, default=0)
+    last_sync_at = Column(DateTime, nullable=True)
+    device_timestamp = Column(DateTime, nullable=True)
+    server_timestamp = Column(DateTime, nullable=True)
+
+    __table_args__ = (
+        UniqueConstraint("device_id", "scan_sequence", "tenant_id", name="uq_device_sequence"),
+    )
 
 
 class AcademicCalendarModel(BaseEntity):

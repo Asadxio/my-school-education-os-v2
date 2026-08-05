@@ -9,7 +9,10 @@ from src.domain.students.application.schemas import (
     StudentDocumentCreate, StudentDocumentUpdate, StudentDocumentResponse,
     GuardianStudentCreate, GuardianStudentResponse,
     EmergencyContactCreate, EmergencyContactResponse,
-    BulkArchiveRequest, BulkRestoreRequest, BulkClassTransferRequest, BulkPromoteRequest
+    BulkArchiveRequest, BulkRestoreRequest, BulkClassTransferRequest, BulkPromoteRequest,
+    StudentAddressCreate, StudentAddressResponse, StudentTimelineResponse,
+    StudentDisciplineCreate, StudentDisciplineResponse, StudentExtracurricularCreate,
+    StudentExtracurricularResponse, StudentTransferCreate, StudentTransferResponse
 )
 from src.domain.students.application.services import StudentService, GuardianService, StudentDocumentService
 
@@ -125,8 +128,7 @@ def bulk_promote_students(
     service: StudentService = Depends(get_student_service),
     claims: dict = Depends(require_role(["admin", "registrar"]))
 ):
-    return service.bulk_promote(dto.student_ids, dto.target_section_id)
-
+    return service.bulk_promote(dto.student_ids, dto.target_section_id, academic_year=dto.academic_year)
 
 # Student Lifecycle Operations
 
@@ -152,8 +154,8 @@ def restore_student(
         raise HTTPException(status_code=404, detail="Student not found")
     return result
 
-@router.post("/students/{id}/transfer", response_model=StudentResponse)
-def transfer_student(
+@router.post("/students/{id}/transfer_class", response_model=StudentResponse)
+def transfer_student_class(
     id: str,
     target_section_id: str,
     service: StudentService = Depends(get_student_service),
@@ -168,10 +170,11 @@ def transfer_student(
 def promote_student(
     id: str,
     target_section_id: str,
+    academic_year: Optional[str] = None,
     service: StudentService = Depends(get_student_service),
     claims: dict = Depends(require_role(["admin", "registrar"]))
 ):
-    result = service.promote(id, target_section_id)
+    result = service.promote(id, target_section_id, academic_year=academic_year)
     if not result:
         raise HTTPException(status_code=404, detail="Student not found")
     return result
@@ -209,6 +212,77 @@ def reactivate_student(
         raise HTTPException(status_code=404, detail="Student not found")
     return result
 
+# ----------------- Student Address operations -----------------
+
+@router.post("/students/{id}/addresses", response_model=StudentAddressResponse)
+def add_student_address(
+    id: str,
+    dto: StudentAddressCreate,
+    service: StudentService = Depends(get_student_service),
+    claims: dict = Depends(require_role(["admin", "registrar"]))
+):
+    return service.add_address(id, dto)
+
+@router.get("/students/{id}/addresses", response_model=List[StudentAddressResponse])
+def get_student_addresses(
+    id: str,
+    service: StudentService = Depends(get_student_service),
+    claims: dict = Depends(require_auth)
+):
+    return service.get_addresses(id)
+
+# ----------------- Student Promotions and Transfers -----------------
+
+@router.post("/students/{id}/promote/rollback", response_model=StudentResponse)
+def rollback_student_promotion(
+    id: str,
+    service: StudentService = Depends(get_student_service),
+    claims: dict = Depends(require_role(["admin", "registrar"]))
+):
+    result = service.rollback_promotion(id)
+    if not result:
+        raise HTTPException(status_code=400, detail="Rollback failed")
+    return result
+
+@router.post("/students/{id}/transfer", response_model=StudentTransferResponse)
+def transfer_student_campus(
+    id: str,
+    dto: StudentTransferCreate,
+    service: StudentService = Depends(get_student_service),
+    claims: dict = Depends(require_role(["admin", "registrar"]))
+):
+    try:
+        return service.transfer_student(id, dto)
+    except ValueError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+
+# ----------------- Student Discipline, Extracurriculars and Timeline -----------------
+
+@router.post("/students/{id}/discipline", response_model=StudentDisciplineResponse)
+def record_student_discipline(
+    id: str,
+    dto: StudentDisciplineCreate,
+    service: StudentService = Depends(get_student_service),
+    claims: dict = Depends(require_role(["admin", "registrar"]))
+):
+    return service.record_discipline(id, dto)
+
+@router.post("/students/{id}/extracurriculars", response_model=StudentExtracurricularResponse)
+def add_student_extracurricular(
+    id: str,
+    dto: StudentExtracurricularCreate,
+    service: StudentService = Depends(get_student_service),
+    claims: dict = Depends(require_role(["admin", "registrar"]))
+):
+    return service.add_extracurricular(id, dto)
+
+@router.get("/students/{id}/timeline", response_model=List[StudentTimelineResponse])
+def get_student_timeline(
+    id: str,
+    service: StudentService = Depends(get_student_service),
+    claims: dict = Depends(require_auth)
+):
+    return service.get_timeline(id)
 
 # ----------------- Student Guardians and Contacts -----------------
 
@@ -318,7 +392,6 @@ def delete_guardian(
     if not service.delete(id):
         raise HTTPException(status_code=404, detail="Guardian not found")
 
-
 # ----------------- Student Documents -----------------
 
 def get_studentdocument_service(uow: UnitOfWork = Depends(get_uow), tenant_context: TenantContext = Depends(get_tenant_context)) -> StudentDocumentService:
@@ -371,3 +444,12 @@ def delete_studentdocument(
 ):
     if not service.delete(id):
         raise HTTPException(status_code=404, detail="StudentDocument not found")
+
+# ----------------- Student Analytics -----------------
+
+@router.get("/students/analytics/ratio", response_model=dict)
+def get_student_ratio_analytics(
+    service: StudentService = Depends(get_student_service),
+    claims: dict = Depends(require_auth)
+):
+    return service.get_analytics()

@@ -18,7 +18,7 @@ def get_uow():
     return UnitOfWork()
 
 def get_tenant_context(claims: dict = Depends(require_auth)):
-    tenant_id = claims.get("tenant_id", "default")
+    tenant_id = claims.get("tenant_id") or TenantContext.get_tenant_id()
     TenantContext.set_tenant_id(tenant_id)
     return claims
 
@@ -29,16 +29,14 @@ def get_feecategory_service(uow: UnitOfWork = Depends(get_uow), claims: dict = D
 def create_feecategory(
     dto: FeeCategoryCreate, 
     service: FeeCategoryService = Depends(get_feecategory_service),
-    claims: dict = Depends(require_auth)
 ):
-    dto.tenant_id = claims.get("tenant_id")
+    dto.tenant_id = TenantContext.get_tenant_id()
     return service.create(dto)
 
 @router.get("/feecategorys", response_model=List[FeeCategoryResponse])
 def list_feecategorys(
     skip: int = 0, limit: int = 100,
     service: FeeCategoryService = Depends(get_feecategory_service),
-    claims: dict = Depends(require_auth)
 ):
     return service.list(skip, limit)
 
@@ -50,7 +48,6 @@ def search_feecategorys(
     skip: int = 0,
     limit: int = 100,
     service: FeeCategoryService = Depends(get_feecategory_service),
-    claims: dict = Depends(require_auth),
 ):
     items, total = service.search(
         q=q, sort_by=sort_by, sort_order=sort_order, skip=skip, limit=limit
@@ -62,7 +59,6 @@ def search_feecategorys(
 def get_feecategory(
     id: str,
     service: FeeCategoryService = Depends(get_feecategory_service),
-    claims: dict = Depends(require_auth)
 ):
     result = service.get(id)
     if not result:
@@ -74,7 +70,6 @@ def update_feecategory(
     id: str,
     dto: FeeCategoryUpdate,
     service: FeeCategoryService = Depends(get_feecategory_service),
-    claims: dict = Depends(require_auth)
 ):
     result = service.update(id, dto)
     if not result:
@@ -85,7 +80,6 @@ def update_feecategory(
 def delete_feecategory(
     id: str,
     service: FeeCategoryService = Depends(get_feecategory_service),
-    claims: dict = Depends(require_auth)
 ):
     success = service.delete(id)
     if not success:
@@ -98,16 +92,14 @@ def get_feeplan_service(uow: UnitOfWork = Depends(get_uow), claims: dict = Depen
 def create_feeplan(
     dto: FeePlanCreate, 
     service: FeePlanService = Depends(get_feeplan_service),
-    claims: dict = Depends(require_auth)
 ):
-    dto.tenant_id = claims.get("tenant_id")
+    dto.tenant_id = TenantContext.get_tenant_id()
     return service.create(dto)
 
 @router.get("/feeplans", response_model=List[FeePlanResponse])
 def list_feeplans(
     skip: int = 0, limit: int = 100,
     service: FeePlanService = Depends(get_feeplan_service),
-    claims: dict = Depends(require_auth)
 ):
     return service.list(skip, limit)
 
@@ -115,7 +107,6 @@ def list_feeplans(
 def get_feeplan(
     id: str,
     service: FeePlanService = Depends(get_feeplan_service),
-    claims: dict = Depends(require_auth)
 ):
     result = service.get(id)
     if not result:
@@ -127,7 +118,6 @@ def update_feeplan(
     id: str,
     dto: FeePlanUpdate,
     service: FeePlanService = Depends(get_feeplan_service),
-    claims: dict = Depends(require_auth)
 ):
     result = service.update(id, dto)
     if not result:
@@ -138,7 +128,6 @@ def update_feeplan(
 def delete_feeplan(
     id: str,
     service: FeePlanService = Depends(get_feeplan_service),
-    claims: dict = Depends(require_auth)
 ):
     success = service.delete(id)
     if not success:
@@ -148,9 +137,8 @@ def delete_feeplan(
 def assign_fee_plan(
     dto: AssignFeePlanRequest,
     service: FeePlanService = Depends(get_feeplan_service),
-    claims: dict = Depends(require_auth)
 ):
-    return service.assign_to_student(dto, tenant_id=claims.get("tenant_id", "default"))
+    return service.assign_to_student(dto, tenant_id=TenantContext.get_tenant_id())
 
 def get_feeplanitem_service(uow: UnitOfWork = Depends(get_uow), claims: dict = Depends(get_tenant_context)) -> FeePlanItemService:
     return FeePlanItemService(uow)
@@ -159,16 +147,14 @@ def get_feeplanitem_service(uow: UnitOfWork = Depends(get_uow), claims: dict = D
 def create_feeplanitem(
     dto: FeePlanItemCreate, 
     service: FeePlanItemService = Depends(get_feeplanitem_service),
-    claims: dict = Depends(require_auth)
 ):
-    dto.tenant_id = claims.get("tenant_id")
+    dto.tenant_id = TenantContext.get_tenant_id()
     return service.create(dto)
 
 @router.get("/feeplanitems", response_model=List[FeePlanItemResponse])
 def list_feeplanitems(
     skip: int = 0, limit: int = 100,
     service: FeePlanItemService = Depends(get_feeplanitem_service),
-    claims: dict = Depends(require_auth)
 ):
     return service.list(skip, limit)
 
@@ -176,7 +162,6 @@ def list_feeplanitems(
 def get_feeplanitem(
     id: str,
     service: FeePlanItemService = Depends(get_feeplanitem_service),
-    claims: dict = Depends(require_auth)
 ):
     result = service.get(id)
     if not result:
@@ -188,7 +173,6 @@ def update_feeplanitem(
     id: str,
     dto: FeePlanItemUpdate,
     service: FeePlanItemService = Depends(get_feeplanitem_service),
-    claims: dict = Depends(require_auth)
 ):
     result = service.update(id, dto)
     if not result:
@@ -199,9 +183,7 @@ def update_feeplanitem(
 def delete_feeplanitem(
     id: str,
     service: FeePlanItemService = Depends(get_feeplanitem_service),
-    claims: dict = Depends(require_auth)
 ):
     success = service.delete(id)
     if not success:
         raise HTTPException(status_code=404, detail="Not found")
-

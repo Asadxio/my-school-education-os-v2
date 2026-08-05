@@ -13,8 +13,12 @@ class EventMetadata(EnterpriseBaseModel):
     causation_id: Optional[str] = None
     aggregate_id: str
     tenant_id: str = Field(default_factory=TenantContext.get_tenant_id)
+    organization_id: Optional[str] = None
     occurred_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
     version: str
+    event_version: str = "v1"
+    schema_version: str = "1.0.0"
+    producer: str = "core_platform"
     owner: str = "core_platform"
     consumers: list[str] = Field(default_factory=list)
     idempotency_key: str = Field(default_factory=generate_id)

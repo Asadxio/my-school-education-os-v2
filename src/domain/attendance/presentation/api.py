@@ -1,6 +1,7 @@
+import logging
 from fastapi import APIRouter, Depends, HTTPException, Header
 from sqlalchemy.orm import Session
-from datetime import date, time
+from datetime import date, time, datetime
 from typing import Optional, List
 import uuid
 from opentelemetry import trace
@@ -23,6 +24,8 @@ from src.domain.attendance.presentation.schemas import (
     CalendarDayResponse,
     LeaveRequestSchema,
     LeaveRequestResponse,
+    QRScanRequest,
+    DeviceScanRequest,
 )
 from src.shared.events.outbox import SessionLocal
 from src.shared.auth.dependencies import require_role
@@ -120,7 +123,7 @@ def get_attendance(
             raise HTTPException(status_code=404, detail="Attendance record not found")
         return record
 
-@router.get("/records", response_model=List[AttendanceResponse], dependencies=[Depends(require_role("teacher"))])
+@router.get("/records", response_model=List[AttendanceResponse], dependencies=[Depends(require_role(["teacher", "student"]))])
 def list_attendance(
     date_from: Optional[date] = None,
     date_to: Optional[date] = None,
@@ -194,10 +197,11 @@ def submit_correction(
 ):
     with tracer.start_as_current_span("submit_correction"):
         try:
-            corr = service.submit_correction(
+            corr = service.request_attendance_correction(
                 attendance_record_id=record_id,
                 new_status=req.new_status,
                 reason=req.reason,
+                requested_by=req.requested_by or "teacher",
                 correlation_id=x_correlation_id
             )
             return corr
@@ -218,7 +222,7 @@ def approve_correction(
 ):
     with tracer.start_as_current_span("approve_correction"):
         try:
-            corr = service.approve_correction(
+            corr = service.approve_attendance_correction(
                 correction_id=correction_id,
                 approved_by=approved_by,
                 correlation_id=x_correlation_id
@@ -235,9 +239,9 @@ def reject_correction(
 ):
     with tracer.start_as_current_span("reject_correction"):
         try:
-            corr = service.reject_correction(
+            corr = service.reject_attendance_correction(
                 correction_id=correction_id,
-                approved_by=approved_by
+                rejected_by=approved_by
             )
             return corr
         except ValidationError as e:
@@ -325,6 +329,198 @@ def reject_leave_request(
                 approved_by=approved_by
             )
             return req_obj
+        except ValidationError as e:
+            raise HTTPException(status_code=400, detail=str(e))
+
+
+# ----------------- Scanning, Rate Limiting & Locking Helpers -----------------
+
+import os
+import contextlib
+import time as time_lib
+import threading
+from jose import jwt, JWTError
+from src.shared.auth.dependencies import require_auth
+from src.shared.auth.tenant import TenantContext
+from src.shared.caching.redis import redis_client
+
+logger = logging.getLogger(__name__)
+JWT_SECRET = os.getenv("JWT_SECRET") or "test-jwt-secret-not-for-production"
+
+_in_memory_locks = {}
+_in_memory_locks_mutex = threading.Lock()
+
+_in_memory_nonces = {}
+_in_memory_nonces_mutex = threading.Lock()
+
+_in_memory_rate_limits = {}
+_in_memory_rate_limits_mutex = threading.Lock()
+
+
+@contextlib.contextmanager
+def get_distributed_lock(lock_key: str, expire_seconds: int = 15):
+    acquired = False
+    if redis_client:
+        try:
+            acquired = redis_client.set(lock_key, "locked", ex=expire_seconds, nx=True)
+        except Exception as e:
+            logger.error(f"Redis lock error: {e}")
+            
+    if not redis_client or not acquired:
+        now = time_lib.time()
+        with _in_memory_locks_mutex:
+            for k in list(_in_memory_locks.keys()):
+                if _in_memory_locks[k] < now:
+                    _in_memory_locks.pop(k, None)
+            if lock_key not in _in_memory_locks:
+                _in_memory_locks[lock_key] = now + expire_seconds
+                acquired = True
+
+    if not acquired:
+        raise HTTPException(status_code=409, detail="Concurrent operation in progress. Please retry.")
+        
+    try:
+        yield
+    finally:
+        if redis_client:
+            try:
+                redis_client.delete(lock_key)
+            except Exception as e:
+                logger.error(f"Redis unlock error: {e}")
+        else:
+            with _in_memory_locks_mutex:
+                _in_memory_locks.pop(lock_key, None)
+
+
+def check_and_store_nonce(nonce: str, tenant_id: str, ttl_seconds: int = 60) -> bool:
+    key = f"nonce:{tenant_id}:{nonce}"
+    if redis_client:
+        try:
+            res = redis_client.set(key, "1", ex=ttl_seconds, nx=True)
+            return bool(res)
+        except Exception as e:
+            logger.error(f"Redis nonce error: {e}")
+            
+    now = time_lib.time()
+    with _in_memory_nonces_mutex:
+        for k in list(_in_memory_nonces.keys()):
+            if _in_memory_nonces[k] < now:
+                _in_memory_nonces.pop(k, None)
+        if key in _in_memory_nonces:
+            return False
+        _in_memory_nonces[key] = now + ttl_seconds
+        return True
+
+
+def check_rate_limit(tenant_id: str, limit_type: str, limit: int = 20, window_seconds: int = 10) -> bool:
+    key = f"ratelimit:{tenant_id}:{limit_type}"
+    if redis_client:
+        try:
+            current = redis_client.get(key)
+            if current and int(current) >= limit:
+                return False
+            pipe = redis_client.pipeline()
+            pipe.incr(key)
+            pipe.expire(key, window_seconds)
+            pipe.execute()
+            return True
+        except Exception as e:
+            logger.error(f"Redis rate limiter error: {e}")
+            
+    now = time_lib.time()
+    with _in_memory_rate_limits_mutex:
+        if key not in _in_memory_rate_limits:
+            _in_memory_rate_limits[key] = []
+        timestamps = [ts for ts in _in_memory_rate_limits[key] if ts > now - window_seconds]
+        if len(timestamps) >= limit:
+            _in_memory_rate_limits[key] = timestamps
+            return False
+        timestamps.append(now)
+        _in_memory_rate_limits[key] = timestamps
+        return True
+
+
+def decode_qr_token(token: str) -> dict:
+    try:
+        payload = jwt.decode(token, JWT_SECRET, algorithms=["HS256"])
+        return payload
+    except JWTError as e:
+        raise HTTPException(status_code=400, detail=f"Invalid QR token: {str(e)}")
+
+
+# ----------------- Device & QR Scanning Endpoints -----------------
+
+@router.post("/devices/scan")
+def device_scan(
+    req: DeviceScanRequest,
+    current_user: dict = Depends(require_auth),
+    service: AttendanceService = Depends(get_service),
+    x_correlation_id: str = Header(default_factory=lambda: str(uuid.uuid4()))
+):
+    with tracer.start_as_current_span("device_scan") as span:
+        span.set_attribute("correlation_id", x_correlation_id)
+        
+        tenant_id = TenantContext.get_tenant_id()
+        if not check_rate_limit(tenant_id, "device_scan", limit=100, window_seconds=60):
+            raise HTTPException(status_code=429, detail="Too many device sync requests. Please wait.")
+            
+        lock_key = f"lock:device:{tenant_id}:{req.device_id}"
+        with get_distributed_lock(lock_key, expire_seconds=30):
+            logs_dict = [log.dict() for log in req.logs]
+            result = service.sync_offline_device_logs(
+                device_id=req.device_id,
+                logs=logs_dict,
+                correlation_id=x_correlation_id
+            )
+            return result
+
+
+@router.post("/qr/scan", response_model=AttendanceResponse)
+def qr_scan(
+    req: QRScanRequest,
+    current_user: dict = Depends(require_auth),
+    service: AttendanceService = Depends(get_service),
+    x_correlation_id: str = Header(default_factory=lambda: str(uuid.uuid4()))
+):
+    with tracer.start_as_current_span("qr_scan") as span:
+        span.set_attribute("correlation_id", x_correlation_id)
+        
+        tenant_id = TenantContext.get_tenant_id()
+        if not check_rate_limit(tenant_id, "qr_scan", limit=200, window_seconds=60):
+            raise HTTPException(status_code=429, detail="Too many QR scan requests. Please wait.")
+            
+        payload = decode_qr_token(req.token)
+        
+        token_tenant = payload.get("tenant_id")
+        if token_tenant != tenant_id:
+            raise HTTPException(status_code=403, detail="Cross-tenant QR scan rejected")
+            
+        exp = payload.get("expires_at")
+        if exp and exp < time_lib.time():
+            raise HTTPException(status_code=400, detail="QR code has expired")
+            
+        nonce = payload.get("nonce")
+        if not nonce or not check_and_store_nonce(nonce, tenant_id, ttl_seconds=60):
+            raise HTTPException(status_code=400, detail="QR code already scanned / replayed")
+            
+        student_id = payload.get("student_id") or payload.get("person_id")
+        if not student_id:
+            raise HTTPException(status_code=400, detail="QR code missing student identifier")
+            
+        try:
+            lock_key = f"lock:attendance:{tenant_id}:{student_id}:{date.today().isoformat()}"
+            with get_distributed_lock(lock_key, expire_seconds=10):
+                record = service.mark_attendance(
+                    person_id=student_id,
+                    person_type=PersonType.STUDENT,
+                    date_val=date.today(),
+                    status=AttendanceStatus.PRESENT,
+                    arrival_time=datetime.utcnow().time(),
+                    correlation_id=x_correlation_id
+                )
+                # Convert the domain object or return the database mapped attributes
+                # Since service.mark_attendance returns a domain AttendanceRecord, we return it
+                return record
         except ValidationError as e:
             raise HTTPException(status_code=400, detail=str(e))
 

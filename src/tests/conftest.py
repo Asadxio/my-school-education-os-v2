@@ -19,11 +19,29 @@ import src.domain.hostel.infrastructure.models
 import src.domain.inventory.infrastructure.models
 import src.domain.finance.infrastructure.models
 import src.domain.analytics.infrastructure.models
+import src.domain.hr.infrastructure.models
+import src.domain.attendance.infrastructure.models
 import src.shared.events.audit  # Registers audit_logs table in Base.metadata
 from src.shared.events.outbox import Base
 
 
 from src.shared.events.inbox import InboxMessage
+from src.shared.auth.dependencies import require_auth
+from src.shared.auth.tenant import TenantContext, UserContext
+
+_TEST_TENANT = "test_tenant"
+_TEST_USER = "test_admin_user"
+
+async def mock_require_auth():
+    TenantContext.set_tenant_id(_TEST_TENANT)
+    UserContext.set_user_id(_TEST_USER)
+    return {
+        "sub": _TEST_USER,
+        "tenant_id": _TEST_TENANT,
+        "realm_access": {
+            "roles": ["Super Admin", "admin", "registrar", "Principal", "finance_admin", "accountant"]
+        }
+    }
 
 # Import apps and DB dependencies
 from src.domain.crm.main import app as crm_app
@@ -94,6 +112,15 @@ def platform_clients(db_session):
     communication_app.dependency_overrides[communication_get_db] = override_get_db
     analytics_app.dependency_overrides[analytics_get_db] = override_get_db
     attendance_app.dependency_overrides[attendance_get_db] = override_get_db
+
+    crm_app.dependency_overrides[require_auth] = mock_require_auth
+    admissions_app.dependency_overrides[require_auth] = mock_require_auth
+    academics_app.dependency_overrides[require_auth] = mock_require_auth
+    students_app.dependency_overrides[require_auth] = mock_require_auth
+    finance_app.dependency_overrides[require_auth] = mock_require_auth
+    communication_app.dependency_overrides[require_auth] = mock_require_auth
+    analytics_app.dependency_overrides[require_auth] = mock_require_auth
+    attendance_app.dependency_overrides[require_auth] = mock_require_auth
 
     return {
         "crm": TestClient(crm_app),

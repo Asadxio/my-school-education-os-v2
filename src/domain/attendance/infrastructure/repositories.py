@@ -15,6 +15,7 @@ from src.domain.attendance.infrastructure.models import (
     AttendanceCorrectionModel,
     AcademicCalendarModel,
     LeaveRequestModel,
+    AttendanceDeviceQueueModel,
 )
 from src.shared.events.outbox import OutboxMessage
 from src.shared.events.envelope import EventEnvelope
@@ -226,6 +227,7 @@ class AttendanceCorrectionRepository:
             old_status=m.old_status,
             new_status=m.new_status,
             reason=m.reason,
+            requested_by=m.requested_by,
             status=m.status,
             approved_by=m.approved_by,
             approved_at=m.approved_at,
@@ -247,6 +249,7 @@ class AttendanceCorrectionRepository:
         model.old_status = record.old_status
         model.new_status = record.new_status
         model.reason = record.reason
+        model.requested_by = record.requested_by
         model.status = record.status
         model.approved_by = record.approved_by
         model.approved_at = record.approved_at
@@ -381,4 +384,26 @@ class LeaveRequestRepository:
             LeaveRequestModel.status == LeaveStatus.SUBMITTED
         ).all()
         return [self._to_domain(m) for m in models]
+
+
+class AttendanceDeviceQueueRepository:
+    def __init__(self, session: Session):
+        self.session = session
+
+    def save(self, model: AttendanceDeviceQueueModel) -> AttendanceDeviceQueueModel:
+        self.session.add(model)
+        self.session.commit()
+        return model
+
+    def get_pending(self, limit: int = 100) -> List[AttendanceDeviceQueueModel]:
+        tenant_id = TenantContext.get_tenant_id()
+        return (
+            self.session.query(AttendanceDeviceQueueModel)
+            .filter(
+                AttendanceDeviceQueueModel.tenant_id == tenant_id,
+                AttendanceDeviceQueueModel.sync_status == "PENDING"
+            )
+            .limit(limit)
+            .all()
+        )
 

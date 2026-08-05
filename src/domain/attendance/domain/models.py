@@ -61,6 +61,7 @@ class AttendanceCorrection:
         old_status: AttendanceStatus,
         new_status: AttendanceStatus,
         reason: str,
+        requested_by: str,
         status: ApprovalStatus = ApprovalStatus.PENDING,
         approved_by: Optional[str] = None,
         approved_at: Optional[datetime] = None,
@@ -71,6 +72,7 @@ class AttendanceCorrection:
         self.old_status = old_status
         self.new_status = new_status
         self.reason = reason
+        self.requested_by = requested_by
         self.status = status
         self.approved_by = approved_by
         self.approved_at = approved_at

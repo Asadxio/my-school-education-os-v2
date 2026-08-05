@@ -1,8 +1,10 @@
 import json as _json
 from sqlalchemy.orm import Session
+from datetime import datetime, UTC
 
 from src.domain.hr.domain.models import Employee
 from src.domain.hr.infrastructure.models import EmployeeModel
+from src.shared.auth.tenant import TenantContext
 from src.shared.events.envelope import EventEnvelope
 from src.shared.events.outbox import OutboxMessage
 
@@ -60,12 +62,17 @@ class HRRepository:
 
     def get_by_id(self, employee_id: str) -> Employee | None:
         model = self.session.query(EmployeeModel).filter(
-            EmployeeModel.id == employee_id
+            EmployeeModel.id == employee_id,
+            EmployeeModel.is_deleted == False
         ).first()
         return self._to_domain(model) if model else None
 
     def list_all(self) -> list[Employee]:
-        return [self._to_domain(m) for m in self.session.query(EmployeeModel).all()]
+        tenant_id = TenantContext.get_tenant_id()
+        return [self._to_domain(m) for m in self.session.query(EmployeeModel).filter(
+            EmployeeModel.is_deleted == False, 
+            EmployeeModel.tenant_id == tenant_id
+        ).all()]
 
     def delete(self, employee_id: str, event: EventEnvelope) -> bool:
         model = self.session.query(EmployeeModel).filter(
@@ -73,7 +80,8 @@ class HRRepository:
         ).first()
         if not model:
             return False
-        self.session.delete(model)
+        model.is_deleted = True
+        model.deleted_at = datetime.now(UTC)
         self.session.add(self._outbox(event))
         self.session.commit()
         return True

@@ -46,10 +46,7 @@ def ready():
     return {"status": "ready"}
 
 
-from src.domain.auth.presentation.api import router as auth_router
-
 app.include_router(router)
-app.include_router(auth_router)
 
 if __name__ == "__main__":
     uvicorn.run(app, host="0.0.0.0", port=8015)

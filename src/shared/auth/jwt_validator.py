@@ -60,13 +60,64 @@ def invalidate_jwks_cache() -> None:
 
 def validate_token(token: str) -> dict:
     """
-    Validate a JWT bearer token against Keycloak's JWKS.
+    Validate a JWT bearer token against Keycloak's JWKS or local HS256 key.
 
     Returns the decoded token claims on success.
     Raises HTTPException 401 on any validation failure.
     """
-    jwks = _fetch_jwks()
+    # Handle local mockup tokens (e.g. from local development / offline / test mode)
+    if token.startswith("local.") and token.endswith(".sig"):
+        import base64
+        import json
+        try:
+            parts = token.split(".")
+            payload_b64 = parts[1]
+            padding = len(payload_b64) % 4
+            if padding:
+                payload_b64 += "=" * (4 - padding)
+            payload_json = base64.b64decode(payload_b64).decode("utf-8")
+            payload = json.loads(payload_json)
+            # Map role to realm_access.roles for require_role compatibility
+            role = payload.get("role")
+            if role:
+                payload["realm_access"] = {"roles": [role]}
+            return payload
+        except Exception as e:
+            logger.warning(f"Failed to parse local mock token: {e}")
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Invalid local mock token",
+                headers={"WWW-Authenticate": "Bearer"},
+            )
+
+    # Try local HS256 validation first
     try:
+        secret_key = os.getenv("JWT_SECRET", "education-os-jwt-secret-key-2026")
+        payload = jwt.decode(
+            token,
+            secret_key,
+            algorithms=["HS256"],
+            options={
+                "verify_exp": True,
+                "verify_iss": False,
+                "verify_aud": False,
+            },
+        )
+        return payload
+    except ExpiredSignatureError:
+        logger.warning("Local HS256 token expired")
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Token has expired",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    except JWTError as e:
+        print(f"DEBUG TOKEN: prefix='{token[:20]}...', length={len(token)}, error={e}", flush=True)
+        logger.warning(f"Local HS256 validation failed for token prefix '{token[:15]}...': {e}")
+        pass
+
+    try:
+        jwks = _fetch_jwks()
         payload = jwt.decode(
             token,
             jwks,
@@ -87,7 +138,7 @@ def validate_token(token: str) -> dict:
             detail="Token has expired",
             headers={"WWW-Authenticate": "Bearer"},
         )
-    except JWTError as e:
+    except Exception as e:
         logger.warning(f"JWT validation failed: {e}")
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,

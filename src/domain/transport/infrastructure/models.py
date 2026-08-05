@@ -1,257 +1,310 @@
+"""
+Phase 3.3 — Milestone 9: Transport Management Engine
+SQLAlchemy Domain Models (all inheriting BaseEntity for Multi-Tenant RLS, OCC, Soft Delete, Audit)
+"""
+
 import uuid
-from datetime import datetime, date
+from datetime import datetime, date, UTC
+from enum import Enum as PyEnum
 from sqlalchemy import (
     Column, String, Integer, Float, Boolean,
-    Date, DateTime, Time, Enum as SQLEnum, ForeignKey, JSON, Text,
+    Date, DateTime, Time, Enum as SQLEnum, ForeignKey, JSON, Text, Numeric
 )
 from sqlalchemy.orm import relationship
-from src.shared.events.outbox import Base
-from src.shared.domain.enums import (
-    VehicleType, VehicleStatus, OwnershipType, PassengerType,
-    BoardingStatus, ScanSource,
-)
+from src.shared.events.outbox import Base, BaseEntity
 
 
-# ─────────────────────────────────────────────────────────────
-# 1. VehicleModel (CTO #1 — asset lifecycle metadata)
-# ─────────────────────────────────────────────────────────────
-class VehicleModel(Base):
-    """Fleet vehicle master record."""
-    __tablename__ = "transport_vehicles"
+# ── M9 ENUMS ─────────────────────────────────────────────────────────────────
 
-    id = Column(String, primary_key=True, default=lambda: str(uuid.uuid4()))
-    tenant_id = Column(String, nullable=False, index=True)
-    campus_id = Column(String, nullable=False, index=True)
-    registration_number = Column(String, nullable=False, unique=True, index=True)  # e.g. KA-01-AB-1234
-    vehicle_type = Column(SQLEnum(VehicleType), nullable=False, default=VehicleType.BUS)
-    seating_capacity = Column(Integer, nullable=False, default=40)
-    status = Column(SQLEnum(VehicleStatus), nullable=False, default=VehicleStatus.ACTIVE)
-    ownership_type = Column(SQLEnum(OwnershipType), nullable=False, default=OwnershipType.OWNED)  # CTO #1
-    chassis_number = Column(String, nullable=True)                              # CTO #1
-    engine_number = Column(String, nullable=True)                               # CTO #1
-    purchase_date = Column(Date, nullable=True)                                 # CTO #1
-    purchase_cost = Column(Float, nullable=True)                                # CTO #1
-    depreciation_class = Column(String, nullable=True)                          # CTO #1
-    registration_expiry = Column(Date, nullable=True)
-    fitness_expiry = Column(Date, nullable=True)
-    insurance_expiry = Column(Date, nullable=True)
-
-    maintenances = relationship("VehicleMaintenanceModel", back_populates="vehicle",
-                                cascade="all, delete-orphan", lazy="select")
-    documents = relationship("VehicleDocumentModel", back_populates="vehicle",
-                             cascade="all, delete-orphan", lazy="select")
-    driver_allocations = relationship("DriverAllocationModel", back_populates="vehicle",
-                                      cascade="all, delete-orphan", lazy="select")
-    telemetries = relationship("VehicleTelemetryModel", back_populates="vehicle",
-                               cascade="all, delete-orphan", lazy="select")
+class VehicleStatus(str, PyEnum):
+    ACTIVE = "ACTIVE"
+    MAINTENANCE = "MAINTENANCE"
+    INACTIVE = "INACTIVE"
+    OUT_OF_SERVICE = "OUT_OF_SERVICE"
 
 
-# ─────────────────────────────────────────────────────────────
-# 2. Maintenance Models (CTO #2 — normalized maintenance ledger)
-# ─────────────────────────────────────────────────────────────
-class VehicleMaintenanceModel(Base):
-    """Maintenance log header for vehicle servicing."""
-    __tablename__ = "transport_maintenance_logs"
+class VehicleType(str, PyEnum):
+    BUS = "BUS"
+    MINIBUS = "MINIBUS"
+    VAN = "VAN"
+    CAR = "CAR"
 
-    id = Column(String, primary_key=True, default=lambda: str(uuid.uuid4()))
-    tenant_id = Column(String, nullable=False, index=True)
-    vehicle_id = Column(String, ForeignKey("transport_vehicles.id"), nullable=False, index=True)
-    service_date = Column(Date, nullable=False)
-    odometer_reading = Column(Float, nullable=False)
-    total_cost = Column(Float, nullable=False, default=0.0)
-    service_provider = Column(String, nullable=True)
+
+class TripType(str, PyEnum):
+    PICKUP = "PICKUP"
+    DROP = "DROP"
+    SPECIAL = "SPECIAL"
+
+
+class TripStatus(str, PyEnum):
+    SCHEDULED = "SCHEDULED"
+    IN_PROGRESS = "IN_PROGRESS"
+    COMPLETED = "COMPLETED"
+    CANCELLED = "CANCELLED"
+
+
+class BoardingStatus(str, PyEnum):
+    BOARDED = "BOARDED"
+    DROPPED = "DROPPED"
+    ABSENT = "ABSENT"
+
+
+class ScanSource(str, PyEnum):
+    RFID = "RFID"
+    QR = "QR"
+    MANUAL = "MANUAL"
+
+
+class AssignmentStatus(str, PyEnum):
+    ACTIVE = "ACTIVE"
+    SUSPENDED = "SUSPENDED"
+    CANCELLED = "CANCELLED"
+
+
+# ── VEHICLE & FLEET MANAGEMENT ───────────────────────────────────────────────
+
+class VehicleDB(BaseEntity):
+    """Fleet vehicle master entity."""
+    __tablename__ = "transport_vehicles_v2"
+
+    registration_number = Column(String(50), nullable=False, unique=True, index=True)
+    vehicle_type = Column(SQLEnum(VehicleType), default=VehicleType.BUS, nullable=False)
+    make = Column(String(100), nullable=True)
+    model = Column(String(100), nullable=True)
+    seating_capacity = Column(Integer, default=40, nullable=False)
+    current_status = Column(SQLEnum(VehicleStatus), default=VehicleStatus.ACTIVE, nullable=False)
+    chassis_number = Column(String(100), nullable=True)
+    engine_number = Column(String(100), nullable=True)
+    purchase_date = Column(Date, nullable=True)
     notes = Column(Text, nullable=True)
 
-    vehicle = relationship("VehicleModel", back_populates="maintenances")
-    tasks = relationship("VehicleMaintenanceTaskModel", back_populates="maintenance",
-                          cascade="all, delete-orphan", lazy="joined")
+
+class DriverDB(BaseEntity):
+    """Transport driver record."""
+    __tablename__ = "transport_drivers"
+
+    driver_code = Column(String(50), nullable=False, index=True)
+    first_name = Column(String(100), nullable=False)
+    last_name = Column(String(100), nullable=False)
+    phone = Column(String(30), nullable=False, index=True)
+    license_number = Column(String(50), nullable=False, index=True)
+    license_expiry_date = Column(Date, nullable=False)
+    status = Column(String(50), default="ACTIVE", nullable=False)
 
 
-class VehicleMaintenanceTaskModel(Base):
-    """Normalized line-item maintenance task (CTO #2)."""
-    __tablename__ = "transport_maintenance_tasks"
+class ConductorDB(BaseEntity):
+    """Transport conductor / helper record."""
+    __tablename__ = "transport_conductors"
 
-    id = Column(String, primary_key=True, default=lambda: str(uuid.uuid4()))
-    tenant_id = Column(String, nullable=False, index=True)
-    maintenance_id = Column(String, ForeignKey("transport_maintenance_logs.id"), nullable=False, index=True)
-    task_type = Column(String, nullable=False)      # OIL_CHANGE, TIRE_ROTATION, BRAKE_INSPECTION
-    labor_cost = Column(Float, nullable=False, default=0.0)
-    parts_cost = Column(Float, nullable=False, default=0.0)
-    vendor = Column(String, nullable=True)
-    invoice_reference = Column(String, nullable=True)
-    next_due_date = Column(Date, nullable=True)
-
-    maintenance = relationship("VehicleMaintenanceModel", back_populates="tasks")
+    conductor_code = Column(String(50), nullable=False, index=True)
+    first_name = Column(String(100), nullable=False)
+    last_name = Column(String(100), nullable=False)
+    phone = Column(String(30), nullable=False)
+    employee_id = Column(String(50), nullable=True)
+    status = Column(String(50), default="ACTIVE", nullable=False)
 
 
-# ─────────────────────────────────────────────────────────────
-# 3. VehicleDocumentModel (CTO #11 — document tracking)
-# ─────────────────────────────────────────────────────────────
-class VehicleDocumentModel(Base):
-    """Vehicle legal & compliance documents (Insurance, Permit, Fitness, Pollution) (CTO #11)."""
-    __tablename__ = "transport_documents"
+# ── ROUTES & STOPS ────────────────────────────────────────────────────────────
 
-    id = Column(String, primary_key=True, default=lambda: str(uuid.uuid4()))
-    tenant_id = Column(String, nullable=False, index=True)
-    vehicle_id = Column(String, ForeignKey("transport_vehicles.id"), nullable=False, index=True)
-    document_type = Column(String, nullable=False)   # INSURANCE, PERMIT, FITNESS, POLLUTION
-    document_number = Column(String, nullable=False)
-    issuer = Column(String, nullable=True)
-    valid_from = Column(Date, nullable=False)
-    valid_to = Column(Date, nullable=False)
-    file_key = Column(String, nullable=True)
+class VehicleRouteDB(BaseEntity):
+    """Transport route master."""
+    __tablename__ = "transport_routes_v2"
 
-    vehicle = relationship("VehicleModel", back_populates="documents")
+    route_code = Column(String(50), nullable=False, index=True)
+    route_name = Column(String(200), nullable=False, index=True)
+    start_point = Column(String(200), nullable=True)
+    end_point = Column(String(200), nullable=True)
+    distance_km = Column(Numeric(8, 2), default=0.0, nullable=False)
+    estimated_duration_mins = Column(Integer, default=45, nullable=False)
+    vehicle_id = Column(String, ForeignKey("transport_vehicles_v2.id"), nullable=True, index=True)
+    driver_id = Column(String, ForeignKey("transport_drivers.id"), nullable=True, index=True)
+    conductor_id = Column(String, ForeignKey("transport_conductors.id"), nullable=True)
+    is_active = Column(Boolean, default=True, nullable=False)
 
 
-# ─────────────────────────────────────────────────────────────
-# 4. Route & Versioning Models (CTO #4 — immutable route versioning)
-# ─────────────────────────────────────────────────────────────
-class TransportRouteModel(Base):
-    """Route master record."""
-    __tablename__ = "transport_routes"
+class VehicleStopDB(BaseEntity):
+    """Transport stop master."""
+    __tablename__ = "transport_stops_v2"
 
-    id = Column(String, primary_key=True, default=lambda: str(uuid.uuid4()))
-    tenant_id = Column(String, nullable=False, index=True)
-    campus_id = Column(String, nullable=False, index=True)
-    route_name = Column(String, nullable=False, index=True)
-    start_location = Column(String, nullable=False)
-    end_location = Column(String, nullable=False)
-    total_distance_km = Column(Float, nullable=False, default=0.0)
-    estimated_duration_mins = Column(Integer, nullable=False, default=30)
-    active_version = Column(Integer, nullable=False, default=1)
-
-    stops = relationship("RouteStopModel", back_populates="route",
-                         cascade="all, delete-orphan", lazy="joined")
-    versions = relationship("RouteVersionModel", back_populates="route",
-                            cascade="all, delete-orphan", lazy="select")
-    allocations = relationship("TransportAllocationModel", back_populates="route",
-                              cascade="all, delete-orphan", lazy="select")
-
-
-class RouteStopModel(Base):
-    """Ordered stop along a route with GPS coordinates & timings."""
-    __tablename__ = "transport_stops"
-
-    id = Column(String, primary_key=True, default=lambda: str(uuid.uuid4()))
-    tenant_id = Column(String, nullable=False, index=True)
-    route_id = Column(String, ForeignKey("transport_routes.id"), nullable=False, index=True)
-    stop_name = Column(String, nullable=False)
-    sequence_index = Column(Integer, nullable=False)
-    latitude = Column(Float, nullable=False)
-    longitude = Column(Float, nullable=False)
+    stop_code = Column(String(50), nullable=False, index=True)
+    stop_name = Column(String(200), nullable=False, index=True)
+    location_lat = Column(Numeric(10, 6), nullable=True)
+    location_lng = Column(Numeric(10, 6), nullable=True)
     pickup_time = Column(Time, nullable=True)
-    dropoff_time = Column(Time, nullable=True)
-    fare_stage_amount = Column(Float, nullable=False, default=0.0)
-
-    route = relationship("TransportRouteModel", back_populates="stops")
+    drop_time = Column(Time, nullable=True)
+    fare_amount = Column(Numeric(10, 2), default=0.0, nullable=False)
 
 
-class RouteVersionModel(Base):
-    """Immutable route version record (CTO #4)."""
-    __tablename__ = "transport_route_versions"
+class RouteStopDB(BaseEntity):
+    """Junction mapping routes to stops in order sequence."""
+    __tablename__ = "transport_route_stops_v2"
 
-    id = Column(String, primary_key=True, default=lambda: str(uuid.uuid4()))
-    tenant_id = Column(String, nullable=False, index=True)
-    route_id = Column(String, ForeignKey("transport_routes.id"), nullable=False, index=True)
-    version = Column(Integer, nullable=False)
-    route_snapshot = Column(JSON, nullable=False)  # JSON snapshot of route & stops
-    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
-
-    route = relationship("TransportRouteModel", back_populates="versions")
+    route_id = Column(String, ForeignKey("transport_routes_v2.id"), nullable=False, index=True)
+    stop_id = Column(String, ForeignKey("transport_stops_v2.id"), nullable=False, index=True)
+    stop_sequence = Column(Integer, default=1, nullable=False)
+    estimated_arrival_time = Column(Time, nullable=True)
 
 
-# ─────────────────────────────────────────────────────────────
-# 5. DriverAllocationModel (CTO #10 — driver compliance)
-# ─────────────────────────────────────────────────────────────
-class DriverAllocationModel(Base):
-    """Driver and helper route assignments with compliance tracking (CTO #10)."""
-    __tablename__ = "transport_driver_allocations"
+class StudentTransportAssignmentDB(BaseEntity):
+    """Student transport route/stop assignment."""
+    __tablename__ = "transport_assignments_v2"
 
-    id = Column(String, primary_key=True, default=lambda: str(uuid.uuid4()))
-    tenant_id = Column(String, nullable=False, index=True)
-    vehicle_id = Column(String, ForeignKey("transport_vehicles.id"), nullable=False, index=True)
-    driver_id = Column(String, nullable=False, index=True)
-    driver_name = Column(String, nullable=False)
-    helper_name = Column(String, nullable=True)
-    license_number = Column(String, nullable=False)
-    driving_license_expiry = Column(Date, nullable=True)                        # CTO #10
-    medical_certificate_expiry = Column(Date, nullable=True)                    # CTO #10
-    police_verification_date = Column(Date, nullable=True)                      # CTO #10
-    employment_status = Column(String, nullable=False, default="ACTIVE")        # CTO #10
-    contact_number = Column(String, nullable=False)
-
-    vehicle = relationship("VehicleModel", back_populates="driver_allocations")
+    student_id = Column(String, nullable=False, index=True)
+    route_id = Column(String, ForeignKey("transport_routes_v2.id"), nullable=False, index=True)
+    stop_id = Column(String, ForeignKey("transport_stops_v2.id"), nullable=False, index=True)
+    pickup_stop_id = Column(String, ForeignKey("transport_stops_v2.id"), nullable=True)
+    drop_stop_id = Column(String, ForeignKey("transport_stops_v2.id"), nullable=True)
+    status = Column(SQLEnum(AssignmentStatus), default=AssignmentStatus.ACTIVE, nullable=False)
+    start_date = Column(Date, default=lambda: date.today(), nullable=False)
+    end_date = Column(Date, nullable=True)
 
 
-# ─────────────────────────────────────────────────────────────
-# 6. TransportAllocationModel (CTO #5 — passenger seat allocation)
-# ─────────────────────────────────────────────────────────────
-class TransportAllocationModel(Base):
-    """Student and staff transport passenger subscriptions & seat assignments (CTO #5)."""
-    __tablename__ = "transport_passenger_allocations"
+# ── TRIPS & BOARDING ATTENDANCE ───────────────────────────────────────────────
 
-    id = Column(String, primary_key=True, default=lambda: str(uuid.uuid4()))
-    tenant_id = Column(String, nullable=False, index=True)
-    route_id = Column(String, ForeignKey("transport_routes.id"), nullable=False, index=True)
-    passenger_id = Column(String, nullable=False, index=True)       # Student ID / Staff ID
-    passenger_type = Column(SQLEnum(PassengerType), nullable=False, default=PassengerType.STUDENT)
-    boarding_stop_id = Column(String, nullable=False)               # CTO #5
-    dropping_stop_id = Column(String, nullable=False)               # CTO #5
-    seat_number = Column(String, nullable=True)
-    pickup_sequence = Column(Integer, nullable=True)                 # CTO #5
-    emergency_contact = Column(String, nullable=True)                # CTO #5
-    monthly_fare = Column(Float, nullable=False, default=0.0)
-    subscription_status = Column(String, nullable=False, default="ACTIVE")
+class TripDB(BaseEntity):
+    """Live trip execution instance."""
+    __tablename__ = "transport_trips_v2"
 
-    route = relationship("TransportRouteModel", back_populates="allocations")
+    trip_code = Column(String(50), nullable=False, index=True)
+    route_id = Column(String, ForeignKey("transport_routes_v2.id"), nullable=False, index=True)
+    vehicle_id = Column(String, ForeignKey("transport_vehicles_v2.id"), nullable=False, index=True)
+    driver_id = Column(String, ForeignKey("transport_drivers.id"), nullable=True, index=True)
+    conductor_id = Column(String, ForeignKey("transport_conductors.id"), nullable=True)
+    trip_type = Column(SQLEnum(TripType), default=TripType.PICKUP, nullable=False)
+    status = Column(SQLEnum(TripStatus), default=TripStatus.SCHEDULED, nullable=False)
+    start_time = Column(DateTime, nullable=True)
+    end_time = Column(DateTime, nullable=True)
+    start_odometer = Column(Numeric(10, 2), nullable=True)
+    end_odometer = Column(Numeric(10, 2), nullable=True)
 
 
-# ─────────────────────────────────────────────────────────────
-# 7. VehicleTelemetryModel & 8. TransportBoardingLogModel (CTO #6)
-# ─────────────────────────────────────────────────────────────
-class VehicleTelemetryModel(Base):
-    """Live GPS position telemetry ping."""
-    __tablename__ = "transport_telemetry"
+class TripAttendanceDB(BaseEntity):
+    """Real-time student boarding & drop log."""
+    __tablename__ = "transport_trip_attendance_v2"
 
-    id = Column(String, primary_key=True, default=lambda: str(uuid.uuid4()))
-    tenant_id = Column(String, nullable=False, index=True)
-    vehicle_id = Column(String, ForeignKey("transport_vehicles.id"), nullable=False, index=True)
-    latitude = Column(Float, nullable=False)
-    longitude = Column(Float, nullable=False)
-    speed_kmh = Column(Float, nullable=False, default=0.0)
-    ignition_on = Column(Boolean, nullable=False, default=True)
-    heading_deg = Column(Float, nullable=True)
-    ping_timestamp = Column(DateTime, default=datetime.utcnow, nullable=False)
-
-    vehicle = relationship("VehicleModel", back_populates="telemetries")
+    trip_id = Column(String, ForeignKey("transport_trips_v2.id"), nullable=False, index=True)
+    student_id = Column(String, nullable=False, index=True)
+    stop_id = Column(String, ForeignKey("transport_stops_v2.id"), nullable=True)
+    boarding_time = Column(DateTime, default=lambda: datetime.now(UTC).replace(tzinfo=None), nullable=False)
+    drop_time = Column(DateTime, nullable=True)
+    boarding_status = Column(SQLEnum(BoardingStatus), default=BoardingStatus.BOARDED, nullable=False)
+    scan_source = Column(SQLEnum(ScanSource), default=ScanSource.RFID, nullable=False)
 
 
-class TransportBoardingLogModel(Base):
-    """Audit-grade passenger bus boarding/deboarding logs (CTO #6)."""
-    __tablename__ = "transport_boarding_logs"
+# ── MAINTENANCE, FUEL, COMPLIANCE ─────────────────────────────────────────────
 
-    id = Column(String, primary_key=True, default=lambda: str(uuid.uuid4()))
-    tenant_id = Column(String, nullable=False, index=True)
-    passenger_id = Column(String, nullable=False, index=True)
-    stop_id = Column(String, nullable=False, index=True)
-    status = Column(SQLEnum(BoardingStatus), nullable=False, default=BoardingStatus.BOARDED)
-    scan_source = Column(SQLEnum(ScanSource), nullable=False, default=ScanSource.RFID)  # CTO #6
-    scanned_by = Column(String, nullable=True)                                            # CTO #6
-    device_id = Column(String, nullable=True)                                             # CTO #6
-    scanned_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+class VehicleMaintenanceDB(BaseEntity):
+    """Vehicle servicing log."""
+    __tablename__ = "transport_maintenances_v2"
+
+    vehicle_id = Column(String, ForeignKey("transport_vehicles_v2.id"), nullable=False, index=True)
+    maintenance_type = Column(String(100), nullable=False)
+    service_date = Column(Date, nullable=False)
+    odometer_reading = Column(Numeric(10, 2), default=0.0, nullable=False)
+    total_cost = Column(Numeric(12, 2), default=0.0, nullable=False)
+    service_provider = Column(String(200), nullable=True)
+    status = Column(String(50), default="COMPLETED", nullable=False)
+    notes = Column(Text, nullable=True)
 
 
-# ─────────────────────────────────────────────────────────────
-# 9. TransportAuditModel (CTO #14)
-# ─────────────────────────────────────────────────────────────
-class TransportAuditModel(Base):
-    """Immutable audit log for all transport events."""
-    __tablename__ = "transport_audits"
+class FuelLogDB(BaseEntity):
+    """Vehicle fuel refilling log."""
+    __tablename__ = "transport_fuel_logs_v2"
 
-    id = Column(String, primary_key=True, default=lambda: str(uuid.uuid4()))
-    tenant_id = Column(String, nullable=False, index=True)
-    event_type = Column(String, nullable=False)        # VEHICLE_ADDED, ROUTE_PUBLISHED, BOARDING_LOGGED
-    user_id = Column(String, nullable=False)
+    vehicle_id = Column(String, ForeignKey("transport_vehicles_v2.id"), nullable=False, index=True)
+    fuel_date = Column(Date, default=lambda: date.today(), nullable=False)
+    liters = Column(Numeric(8, 2), nullable=False)
+    cost_per_liter = Column(Numeric(8, 2), nullable=False)
+    total_cost = Column(Numeric(12, 2), nullable=False)
+    odometer_reading = Column(Numeric(10, 2), default=0.0, nullable=False)
+    fuel_station = Column(String(200), nullable=True)
+    filled_by = Column(String(100), nullable=True)
+
+
+class InsurancePolicyDB(BaseEntity):
+    """Vehicle insurance policy record."""
+    __tablename__ = "transport_insurance_policies"
+
+    vehicle_id = Column(String, ForeignKey("transport_vehicles_v2.id"), nullable=False, index=True)
+    policy_number = Column(String(100), nullable=False, index=True)
+    provider = Column(String(200), nullable=False)
+    start_date = Column(Date, nullable=False)
+    expiry_date = Column(Date, nullable=False, index=True)
+    premium_amount = Column(Numeric(12, 2), default=0.0, nullable=False)
+    coverage_amount = Column(Numeric(12, 2), default=0.0, nullable=False)
+    status = Column(String(50), default="ACTIVE", nullable=False)
+
+
+class PermitDB(BaseEntity):
+    """Vehicle transport permit compliance record."""
+    __tablename__ = "transport_permits"
+
+    vehicle_id = Column(String, ForeignKey("transport_vehicles_v2.id"), nullable=False, index=True)
+    permit_number = Column(String(100), nullable=False, index=True)
+    permit_type = Column(String(100), nullable=False)
+    valid_from = Column(Date, nullable=False)
+    valid_until = Column(Date, nullable=False, index=True)
+    issuing_authority = Column(String(200), nullable=True)
+    status = Column(String(50), default="ACTIVE", nullable=False)
+
+
+# ── GPS TELEMETRY & NOTIFICATIONS ─────────────────────────────────────────────
+
+class GpsDeviceDB(BaseEntity):
+    """GPS tracking device hardware unit."""
+    __tablename__ = "transport_gps_devices"
+
+    device_imei = Column(String(100), nullable=False, unique=True, index=True)
+    device_model = Column(String(100), nullable=True)
+    vehicle_id = Column(String, ForeignKey("transport_vehicles_v2.id"), nullable=True, index=True)
+    sim_number = Column(String(50), nullable=True)
+    status = Column(String(50), default="ACTIVE", nullable=False)
+
+
+class GpsLocationDB(BaseEntity):
+    """Append-only telemetry log for vehicle GPS locations."""
+    __tablename__ = "transport_gps_locations_v2"
+
+    device_id = Column(String, ForeignKey("transport_gps_devices.id"), nullable=True, index=True)
+    vehicle_id = Column(String, ForeignKey("transport_vehicles_v2.id"), nullable=False, index=True)
+    latitude = Column(Numeric(10, 6), nullable=False)
+    longitude = Column(Numeric(10, 6), nullable=False)
+    speed_kmh = Column(Numeric(5, 2), default=0.0, nullable=False)
+    heading = Column(Numeric(5, 2), default=0.0, nullable=False)
+    ignition_on = Column(Boolean, default=True, nullable=False)
+    timestamp = Column(DateTime, default=lambda: datetime.now(UTC).replace(tzinfo=None), nullable=False, index=True)
+
+
+class TransportNotificationDB(BaseEntity):
+    """Transport event notifications."""
+    __tablename__ = "transport_notifications_v2"
+
+    recipient_id = Column(String, nullable=False, index=True)
+    student_id = Column(String, nullable=True, index=True)
+    trip_id = Column(String, nullable=True)
+    title = Column(String(200), nullable=False)
+    body = Column(Text, nullable=False)
+    notification_type = Column(String(50), default="INFO", nullable=False)
+    is_read = Column(Boolean, default=False, nullable=False)
+
+
+class TransportAuditDB(BaseEntity):
+    """Immutable audit trail for all transport actions."""
+    __tablename__ = "transport_audits_v2"
+
+    event_type = Column(String(100), nullable=False, index=True)
+    user_id = Column(String, nullable=False, index=True)
+    entity_name = Column(String(100), nullable=False)
+    entity_id = Column(String, nullable=False)
     details = Column(JSON, nullable=True)
-    timestamp = Column(DateTime, default=datetime.utcnow, nullable=False)
+    timestamp = Column(DateTime, default=lambda: datetime.now(UTC).replace(tzinfo=None), nullable=False)
+
+
+class TransportSettingsDB(BaseEntity):
+    """Tenant transport domain settings."""
+    __tablename__ = "transport_settings_v2"
+
+    speed_limit_kmh = Column(Numeric(5, 2), default=60.0, nullable=False)
+    near_stop_radius_meters = Column(Integer, default=500, nullable=False)
+    enable_parent_notifications = Column(Boolean, default=True, nullable=False)
+    require_rfid_boarding = Column(Boolean, default=True, nullable=False)

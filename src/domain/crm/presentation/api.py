@@ -1,440 +1,373 @@
-import uuid
-from typing import Dict, Any, List, Optional
-from fastapi import APIRouter, Depends, HTTPException, Header, Response
-from fastapi.responses import StreamingResponse
+"""
+Phase 3.3 — Milestone 13: CRM, Admissions Pipeline & Enquiry Management Engine
+REST API Router (/api/v1/crm)
+
+RBAC Protected:
+  - Super Admin, Admin, Counsellor, Admissions Officer, Procurement Manager, Finance Manager, Principal, Parent
+Tenant Resolution:
+  - Exclusively resolved via TenantContext / JWT claims (never accepted from request payload)
+"""
+
+from datetime import date, datetime
+from typing import List, Optional
 from pydantic import BaseModel, Field
-from opentelemetry import trace
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 
-from src.domain.crm.application.services import CRMService
-from src.shared.auth.dependencies import require_role, require_auth
-from src.shared.caching.redis import redis_client
-import json as _json
+from src.shared.auth.dependencies import require_auth, require_role
+from src.shared.auth.tenant import TenantContext, UserContext
+from src.shared.unit_of_work import UnitOfWork
 
-router = APIRouter(prefix="/api/v1/crm", tags=["CRM"])
-tracer = trace.get_tracer("crm_service")
+from src.domain.crm.application.crm_service import (
+    LeadService, CounsellorService, FollowupService, CampaignService,
+    ApplicationService, InterviewService, SeatMatrixService, OfferService,
+    StudentProvisioningService, AuditReconciliationService, AnalyticsService,
+    ParentPortalCRMService
+)
 
-# Keep role definitions
-ROLE = "crm_agent"
-SUPPORT_ROLE = "support_agent"
-SUCCESS_ROLE = "success_agent"
-PLATFORM_ADMIN = "Super Admin"
+router = APIRouter(prefix="/api/v1/crm", tags=["CRM & Admissions Engine V1"])
 
-# Inject service dependencies
-def get_service() -> CRMService:
-    raise NotImplementedError()
 
-# ── Schemas ───────────────────────────────────────────────────────────────────
+def get_uow() -> UnitOfWork:
+    return UnitOfWork()
 
-class LeadRequest(BaseModel):
+
+def get_current_claims(claims: dict = Depends(require_auth)) -> dict:
+    tenant_id = claims.get("tenant_id") or TenantContext.get_tenant_id()
+    if tenant_id:
+        TenantContext.set_tenant_id(tenant_id)
+    user_id = claims.get("sub") or claims.get("user_id") or UserContext.get_user_id()
+    if user_id:
+        UserContext.set_user_id(user_id)
+    return claims
+
+
+# ── SCHEMAS ───────────────────────────────────────────────────────────────────
+
+class CreateLeadRequest(BaseModel):
     first_name: str
-    last_name:  str
-    email:      str
-    source:     str = "organic"
+    last_name: str
+    email: str
+    mobile: str
+    channel: str = "WEBSITE"
+    parent_mobile: Optional[str] = None
+    aadhaar_number: Optional[str] = None
+    notes: Optional[str] = None
 
-class LeadUpdateRequest(BaseModel):
-    first_name: str
-    last_name:  str
-    email:      str
-    source:     str
-    status:     str = "new"
 
-class StatusRequest(BaseModel):
-    status: str
+class MergeLeadsRequest(BaseModel):
+    primary_lead_id: str
+    duplicate_lead_id: str
+    reason: str
 
-class EnquiryRequest(BaseModel):
-    message: str
-    channel: str = "email"
 
-class FollowUpRequest(BaseModel):
-    notes:        str
-    scheduled_at: str
-
-class OpportunityRequest(BaseModel):
+class AssignLeadRequest(BaseModel):
     lead_id: str
-    name: str
-    expected_revenue: float
+    counsellor_id: str
 
-class TicketRequest(BaseModel):
-    customer_id: str
-    title: str
-    description: Optional[str] = None
-    category: str
-    priority: str = "LOW"
 
-class TicketCommentRequest(BaseModel):
-    body: str
-    is_internal: bool = False
+class ScheduleFollowupRequest(BaseModel):
+    lead_id: str
+    activity_type: str = "PHONE"
+    scheduled_at: datetime
+    notes: Optional[str] = None
 
-def _corr(header: str) -> str:
-    return header or str(uuid.uuid4())
 
-# ── Leads (Backward Compatibility) ────────────────────────────────────────────
+class CreateCampaignRequest(BaseModel):
+    campaign_name: str
+    channel: str = "FACEBOOK"
+    spend_amount: float = 0.0
+    start_date: date
 
-@router.post("/leads", status_code=201, dependencies=[Depends(require_role(ROLE))])
+
+class SubmitApplicationRequest(BaseModel):
+    lead_id: str
+    applicant_name: str
+    email: str
+    mobile: str
+    parent_name: str
+    parent_mobile: str
+    dob: date
+    campus_id: Optional[str] = None
+    course_id: Optional[str] = None
+    class_id: Optional[str] = None
+    quota_category: str = "GENERAL"
+
+
+class UploadDocumentRequest(BaseModel):
+    application_id: str
+    document_type: str
+    file_name: str
+    storage_key: str
+
+
+class ScheduleInterviewRequest(BaseModel):
+    application_id: str
+    interviewer_id: str
+    interview_date: datetime
+
+
+class EvaluateInterviewRequest(BaseModel):
+    score: float
+    remarks: str
+    recommendation: str = "RECOMMENDED"
+
+
+class CreateSeatMatrixRequest(BaseModel):
+    campus_id: str
+    course_id: str
+    class_id: str
+    quota_category: str = "GENERAL"
+    total_seats: int = 60
+
+
+class GenerateOfferRequest(BaseModel):
+    application_id: str
+    offered_class_id: str
+    scholarship_discount: float = 0.0
+    expiry_days: int = 15
+
+
+class AcceptOfferRequest(BaseModel):
+    accepted_by: str
+    fee_paid_amount: float
+    payment_reference: str
+
+
+class ConfirmAdmissionRequest(BaseModel):
+    application_id: str
+
+
+# ── ENDPOINTS ─────────────────────────────────────────────────────────────────
+
+# 1. LEADS & COUNSELLORS
+
+@router.post("/leads", response_model=dict, status_code=status.HTTP_201_CREATED)
 def create_lead(
-    req: LeadRequest,
-    svc: CRMService = Depends(get_service),
-    x_correlation_id: str = Header(default=""),
+    payload: CreateLeadRequest,
+    uow: UnitOfWork = Depends(get_uow),
+    claims: dict = Depends(require_role(["Super Admin", "admin", "Counsellor", "Admissions Officer"]))
 ):
-    lead = svc.create_lead(
-        first_name=req.first_name, last_name=req.last_name,
-        email=req.email, source=req.source, correlation_id=_corr(x_correlation_id),
+    svc = LeadService(uow)
+    return svc.create_lead(
+        first_name=payload.first_name,
+        last_name=payload.last_name,
+        email=payload.email,
+        mobile=payload.mobile,
+        channel=payload.channel,
+        parent_mobile=payload.parent_mobile,
+        aadhaar_number=payload.aadhaar_number,
+        notes=payload.notes
     )
-    return {"id": lead.id, "first_name": lead.first_name,
-            "last_name": lead.last_name, "email": lead.email,
-            "source": lead.source, "status": lead.status}
 
 
-@router.get("/leads", dependencies=[Depends(require_role(ROLE))])
-def list_leads(svc: CRMService = Depends(get_service)):
-    return [{"id": l.id, "first_name": l.first_name, "last_name": l.last_name,
-             "email": l.email, "source": l.source, "status": l.status}
-            for l in svc.list_leads()]
-
-
-@router.get("/leads/{lead_id}", dependencies=[Depends(require_role(ROLE))])
-def get_lead(lead_id: str, svc: CRMService = Depends(get_service)):
-    lead = svc.get_lead(lead_id)
-    if not lead:
-        raise HTTPException(404, "Lead not found")
-    return {"id": lead.id, "first_name": lead.first_name,
-            "last_name": lead.last_name, "email": lead.email,
-            "source": lead.source, "status": lead.status}
-
-
-@router.put("/leads/{lead_id}", dependencies=[Depends(require_role(ROLE))])
-def update_lead(
-    lead_id: str,
-    req: LeadUpdateRequest,
-    svc: CRMService = Depends(get_service),
-    x_correlation_id: str = Header(default=""),
+@router.get("/leads", response_model=List[dict])
+def list_leads(
+    counsellor_id: Optional[str] = Query(None),
+    uow: UnitOfWork = Depends(get_uow),
+    claims: dict = Depends(get_current_claims)
 ):
+    svc = LeadService(uow)
+    return svc.list_leads(counsellor_id)
+
+
+@router.get("/leads/duplicates", response_model=List[dict])
+def detect_duplicates(
+    mobile: Optional[str] = Query(None),
+    email: Optional[str] = Query(None),
+    aadhaar: Optional[str] = Query(None),
+    uow: UnitOfWork = Depends(get_uow),
+    claims: dict = Depends(get_current_claims)
+):
+    svc = LeadService(uow)
+    return svc.detect_duplicates(mobile, email, aadhaar)
+
+
+@router.post("/leads/merge", response_model=dict)
+def merge_leads(
+    payload: MergeLeadsRequest,
+    uow: UnitOfWork = Depends(get_uow),
+    claims: dict = Depends(require_role(["Super Admin", "admin", "Admissions Officer"]))
+):
+    svc = LeadService(uow)
     try:
-        lead = svc.update_lead(
-            lead_id=lead_id, first_name=req.first_name, last_name=req.last_name,
-            email=req.email, source=req.source, status=req.status,
-            correlation_id=_corr(x_correlation_id),
-        )
+        return svc.merge_leads(payload.primary_lead_id, payload.duplicate_lead_id, payload.reason)
     except ValueError as e:
-        raise HTTPException(400, str(e))
-        
-    if not lead:
-        raise HTTPException(404, "Lead not found")
-    return {"id": lead.id, "first_name": lead.first_name,
-            "last_name": lead.last_name, "email": lead.email,
-            "source": lead.source, "status": lead.status}
+        raise HTTPException(status_code=400, detail=str(e))
 
 
-@router.patch("/leads/{lead_id}/status", dependencies=[Depends(require_role(ROLE))])
-def update_status(
-    lead_id: str,
-    req: StatusRequest,
-    svc: CRMService = Depends(get_service),
-    x_correlation_id: str = Header(default=""),
+@router.post("/leads/assign", response_model=dict)
+def assign_lead(
+    payload: AssignLeadRequest,
+    uow: UnitOfWork = Depends(get_uow),
+    claims: dict = Depends(require_role(["Super Admin", "admin", "Admissions Officer"]))
 ):
+    svc = CounsellorService(uow)
     try:
-        lead = svc.update_status(lead_id, req.status, _corr(x_correlation_id))
+        return svc.assign_lead(payload.lead_id, payload.counsellor_id)
     except ValueError as e:
-        raise HTTPException(400, str(e))
-        
-    if not lead:
-        raise HTTPException(404, "Lead not found")
-    return {"id": lead.id, "status": lead.status}
+        raise HTTPException(status_code=400, detail=str(e))
 
 
-@router.delete("/leads/{lead_id}", dependencies=[Depends(require_role(ROLE))])
-def delete_lead(
-    lead_id: str,
-    svc: CRMService = Depends(get_service),
-    x_correlation_id: str = Header(default=""),
-):
-    ok = svc.delete_lead(lead_id, _corr(x_correlation_id))
-    if not ok:
-        raise HTTPException(404, "Lead not found")
-    return {"status": "deleted"}
+# 2. FOLLOWUPS & CAMPAIGNS
 
-
-# ── Enquiries (Backward Compatibility) ────────────────────────────────────────
-
-@router.post("/leads/{lead_id}/enquiries", status_code=201, dependencies=[Depends(require_role(ROLE))])
-def create_enquiry(
-    lead_id: str,
-    req: EnquiryRequest,
-    svc: CRMService = Depends(get_service),
-    x_correlation_id: str = Header(default=""),
-):
-    enq = svc.create_enquiry(lead_id=lead_id, message=req.message,
-                              channel=req.channel, correlation_id=_corr(x_correlation_id))
-    return {"id": enq.id, "lead_id": enq.lead_id,
-            "message": enq.message, "channel": enq.channel}
-
-
-@router.get("/leads/{lead_id}/enquiries", dependencies=[Depends(require_role(ROLE))])
-def list_enquiries(lead_id: str, svc: CRMService = Depends(get_service)):
-    return [{"id": e.id, "lead_id": e.lead_id,
-             "message": e.message, "channel": e.channel}
-            for e in svc.list_enquiries(lead_id)]
-
-
-# ── Follow-ups (Backward Compatibility) ───────────────────────────────────────
-
-@router.post("/leads/{lead_id}/followups", status_code=201, dependencies=[Depends(require_role(ROLE))])
+@router.post("/followups", response_model=dict, status_code=status.HTTP_201_CREATED)
 def schedule_followup(
-    lead_id: str,
-    req: FollowUpRequest,
-    svc: CRMService = Depends(get_service),
-    x_correlation_id: str = Header(default=""),
+    payload: ScheduleFollowupRequest,
+    uow: UnitOfWork = Depends(get_uow),
+    claims: dict = Depends(require_role(["Super Admin", "admin", "Counsellor", "Admissions Officer"]))
 ):
-    fu = svc.schedule_followup(lead_id=lead_id, notes=req.notes,
-                                scheduled_at=req.scheduled_at,
-                                correlation_id=_corr(x_correlation_id))
-    return {"id": fu.id, "lead_id": fu.lead_id,
-            "notes": fu.notes, "scheduled_at": fu.scheduled_at}
+    svc = FollowupService(uow)
+    return svc.schedule_followup(payload.lead_id, payload.activity_type, payload.scheduled_at, payload.notes)
 
 
-@router.get("/leads/{lead_id}/followups", dependencies=[Depends(require_role(ROLE))])
-def list_followups(lead_id: str, svc: CRMService = Depends(get_service)):
-    return [{"id": f.id, "lead_id": f.lead_id,
-             "notes": f.notes, "scheduled_at": f.scheduled_at}
-            for f in svc.list_followups(lead_id)]
-
-# ── Opportunities ─────────────────────────────────────────────────────────────
-
-@router.post("/opportunities", status_code=201, dependencies=[Depends(require_role(ROLE))])
-def create_opportunity(
-    req: OpportunityRequest,
-    svc: CRMService = Depends(get_service),
-    x_correlation_id: str = Header(default=""),
+@router.post("/campaigns", response_model=dict, status_code=status.HTTP_201_CREATED)
+def create_campaign(
+    payload: CreateCampaignRequest,
+    uow: UnitOfWork = Depends(get_uow),
+    claims: dict = Depends(require_role(["Super Admin", "admin", "Admissions Officer"]))
 ):
-    opp = svc.create_opportunity(
-        lead_id=req.lead_id,
-        name=req.name,
-        expected_revenue=req.expected_revenue,
-        correlation_id=_corr(x_correlation_id)
-    )
-    return {"id": opp.id, "lead_id": opp.lead_id, "name": opp.name, "stage": opp.stage}
+    svc = CampaignService(uow)
+    return svc.create_campaign(payload.campaign_name, payload.channel, payload.spend_amount, payload.start_date)
 
-# ── Support Ticketing ─────────────────────────────────────────────────────────
 
-@router.post("/tickets", status_code=201, dependencies=[Depends(require_role(SUPPORT_ROLE))])
-def create_ticket(
-    req: TicketRequest,
-    svc: CRMService = Depends(get_service),
-    x_correlation_id: str = Header(default="")
+# 3. APPLICATIONS, DOCUMENTS, INTERVIEWS & SEAT MATRIX
+
+@router.post("/applications", response_model=dict, status_code=status.HTTP_201_CREATED)
+def submit_application(
+    payload: SubmitApplicationRequest,
+    uow: UnitOfWork = Depends(get_uow),
+    claims: dict = Depends(get_current_claims)
 ):
-    # Support desk ticketing setup
-    ticket = SupportTicketDB(
-        id=str(uuid.uuid4()),
-        customer_id=req.customer_id,
-        title=req.title,
-        description=req.description,
-        category=req.category,
-        priority=req.priority,
-        status="NEW"
-    )
-    svc.repo.save_ticket(ticket)
-    return {"id": ticket.id, "status": ticket.status, "priority": ticket.priority}
-
-# ── Customer 360 Aggregated View ──────────────────────────────────────────────
-
-@router.get("/customer360/{customer_id}", dependencies=[Depends(require_role(SUCCESS_ROLE))])
-def get_customer360_profile(customer_id: str, svc: CRMService = Depends(get_service)):
-    profile = svc.get_customer360(customer_id)
-    return profile
-
-# ── Materialized Dashboard Metrics ────────────────────────────────────────────
-
-# ── Materialized Dashboard Metrics ────────────────────────────────────────────
-
-@router.get("/dashboard", dependencies=[Depends(require_role(PLATFORM_ADMIN))])
-def get_dashboard_metrics(svc: CRMService = Depends(get_service)):
-    # Retrieve pre-aggregated materialized metrics to avoid query delay
-    metrics = svc.repo.get_materialized_metrics()
-    return {m.metric_key: float(m.metric_value) for m in metrics}
-
-
-class WidgetLayoutPreference(BaseModel):
-    widget_id: str
-    size: str = "sm"
-    order: int = 1
-    visible: bool = True
-
-
-class DashboardPreferencesRequest(BaseModel):
-    widgets: List[WidgetLayoutPreference]
-
-
-# ── Dynamic Role-Based Dashboards ─────────────────────────────────────────────
-
-@router.get("/dashboard/role")
-def get_role_dashboard(
-    claims: dict = Depends(require_auth),
-    svc: CRMService = Depends(get_service)
-):
-    user_id = claims.get("sub", "anonymous")
-    realm_access = claims.get("realm_access", {})
-    roles = realm_access.get("roles", [])
-    
-    # Identify primary role
-    primary_role = "Student"
-    role_priority = [
-        "Super Admin", "School Owner", "Principal", "Teacher", "Parent",
-        "Student", "Accountant", "HR", "Librarian", "Transport Manager",
-        "crm_agent", "support_agent"
-    ]
-    for r in role_priority:
-        if r in roles:
-            primary_role = r
-            break
-
-    # Load personal preferences from Redis if any
-    pref_key = f"crm:dashboard:pref:{user_id}"
-    prefs = {}
-    if redis_client:
-        try:
-            cached_prefs = redis_client.get(pref_key)
-            if cached_prefs:
-                prefs = _json.loads(cached_prefs)
-        except Exception:
-            pass
-
-    # Basic KPI & Widget configurations per role
-    default_widgets = {
-        "Super Admin": [
-            {"widgetId": "total_tenants", "widgetType": "KPI", "size": "sm", "order": 1, "visible": True, "config": {"title": "Total Tenants", "value": 12, "color": "indigo"}},
-            {"widgetId": "mrr", "widgetType": "KPI", "size": "sm", "order": 2, "visible": True, "config": {"title": "Monthly Recurring Revenue", "value": 45000, "color": "emerald"}},
-            {"widgetId": "active_subs", "widgetType": "KPI", "size": "sm", "order": 3, "visible": True, "config": {"title": "Active Subscriptions", "value": 10, "color": "blue"}}
-        ],
-        "School Owner": [
-            {"widgetId": "total_students", "widgetType": "KPI", "size": "sm", "order": 1, "visible": True, "config": {"title": "Total Students", "value": 1248, "color": "indigo"}},
-            {"widgetId": "revenue_ytd", "widgetType": "KPI", "size": "sm", "order": 2, "visible": True, "config": {"title": "Revenue YTD", "value": 150000, "color": "emerald"}}
-        ],
-        "Principal": [
-            {"widgetId": "attendance_gauge", "widgetType": "KPI", "size": "sm", "order": 1, "visible": True, "config": {"title": "Daily Attendance %", "value": 94.8, "color": "indigo"}},
-            {"widgetId": "fee_today", "widgetType": "KPI", "size": "sm", "order": 2, "visible": True, "config": {"title": "Fee Collected Today", "value": 3400, "color": "emerald"}}
-        ],
-        "Teacher": [
-            {"widgetId": "today_periods", "widgetType": "KPI", "size": "sm", "order": 1, "visible": True, "config": {"title": "Today's Periods", "value": 4, "color": "indigo"}},
-            {"widgetId": "grading_pending", "widgetType": "KPI", "size": "sm", "order": 2, "visible": True, "config": {"title": "Assignments to Grade", "value": 18, "color": "rose"}}
-        ],
-        "Parent": [
-            {"widgetId": "child_attendance", "widgetType": "KPI", "size": "sm", "order": 1, "visible": True, "config": {"title": "Child's Attendance", "value": 96.5, "color": "indigo"}},
-            {"widgetId": "due_fees", "widgetType": "KPI", "size": "sm", "order": 2, "visible": True, "config": {"title": "Due Tuition Fees", "value": 120, "color": "rose"}}
-        ],
-        "Student": [
-            {"widgetId": "pending_homework", "widgetType": "KPI", "size": "sm", "order": 1, "visible": True, "config": {"title": "Homework Due", "value": 3, "color": "indigo"}},
-            {"widgetId": "gpa", "widgetType": "KPI", "size": "sm", "order": 2, "visible": True, "config": {"title": "Current GPA", "value": 3.8, "color": "emerald"}}
-        ],
-        "Accountant": [
-            {"widgetId": "collected_month", "widgetType": "KPI", "size": "sm", "order": 1, "visible": True, "config": {"title": "Collected This Month", "value": 42000, "color": "emerald"}},
-            {"widgetId": "defaulters", "widgetType": "KPI", "size": "sm", "order": 2, "visible": True, "config": {"title": "Defaulter Accounts", "value": 24, "color": "rose"}}
-        ],
-        "HR": [
-            {"widgetId": "staff_attendance", "widgetType": "KPI", "size": "sm", "order": 1, "visible": True, "config": {"title": "Staff On Duty", "value": 85, "color": "indigo"}},
-            {"widgetId": "open_leaves", "widgetType": "KPI", "size": "sm", "order": 2, "visible": True, "config": {"title": "Leave Applications", "value": 5, "color": "rose"}}
-        ],
-        "Librarian": [
-            {"widgetId": "books_loaned", "widgetType": "KPI", "size": "sm", "order": 1, "visible": True, "config": {"title": "Active Loans", "value": 142, "color": "indigo"}},
-            {"widgetId": "fines_overdue", "widgetType": "KPI", "size": "sm", "order": 2, "visible": True, "config": {"title": "Total Overdue Fines", "value": 150, "color": "rose"}}
-        ],
-        "Transport Manager": [
-            {"widgetId": "active_routes", "widgetType": "KPI", "size": "sm", "order": 1, "visible": True, "config": {"title": "Active Routes", "value": 12, "color": "indigo"}},
-            {"widgetId": "fuel_ytd", "widgetType": "KPI", "size": "sm", "order": 2, "visible": True, "config": {"title": "Fuel Expenses YTD", "value": 4500, "color": "rose"}}
-        ],
-        "crm_agent": [
-            {"widgetId": "leads_today", "widgetType": "KPI", "size": "sm", "order": 1, "visible": True, "config": {"title": "New Leads Today", "value": 8, "color": "indigo"}},
-            {"widgetId": "conversion_rate", "widgetType": "KPI", "size": "sm", "order": 2, "visible": True, "config": {"title": "Conversion Rate", "value": 24.5, "color": "emerald"}}
-        ],
-        "support_agent": [
-            {"widgetId": "open_tickets", "widgetType": "KPI", "size": "sm", "order": 1, "visible": True, "config": {"title": "Open Tickets", "value": 14, "color": "indigo"}},
-            {"widgetId": "sla_breached", "widgetType": "KPI", "size": "sm", "order": 2, "visible": True, "config": {"title": "SLA Breaches", "value": 1, "color": "rose"}}
-        ]
-    }
-
-    widgets = default_widgets.get(primary_role, default_widgets["Student"])
-    
-    # Merge preferences if saved
-    if prefs:
-        for w in widgets:
-            w_id = w["widgetId"]
-            if w_id in prefs:
-                w["visible"] = prefs[w_id].get("visible", w["visible"])
-                w["order"] = prefs[w_id].get("order", w["order"])
-                w["size"] = prefs[w_id].get("size", w["size"])
-                
-    # Sort widgets by order
-    widgets.sort(key=lambda x: x["order"])
-
-    return {
-        "dashboardId": f"{primary_role.lower().replace(' ', '_')}_dashboard",
-        "role": primary_role,
-        "sections": [
-            {
-                "sectionId": "top_summary",
-                "columns": 4,
-                "widgets": widgets
-            }
-        ]
-    }
-
-
-@router.post("/dashboard/preferences")
-def save_dashboard_preferences(
-    req: DashboardPreferencesRequest,
-    claims: dict = Depends(require_auth)
-):
-    user_id = claims.get("sub", "anonymous")
-    pref_key = f"crm:dashboard:pref:{user_id}"
-    
-    prefs = {}
-    for w in req.widgets:
-        prefs[w.widget_id] = {
-            "size": w.size,
-            "order": w.order,
-            "visible": w.visible
-        }
-        
-    if redis_client:
-        try:
-            redis_client.setex(pref_key, 3600 * 24 * 30, _json.dumps(prefs))
-        except Exception as e:
-            raise HTTPException(status_code=500, detail=f"Failed to save preferences to cache: {e}")
-            
-    return {"status": "success", "message": "Dashboard preferences updated"}
-
-
-import io
-
-@router.get("/dashboard/export/csv")
-def export_dashboard_csv(claims: dict = Depends(require_auth)):
-    csv_data = "Metric Key,Metric Value,Calculated At\n"
-    csv_data += "crm_leads_total,8,2026-07-27\n"
-    csv_data += "crm_opportunities_total,14,2026-07-27\n"
-    csv_data += "daily_attendance_pct,94.8,2026-07-27\n"
-    
-    stream = io.StringIO(csv_data)
-    return StreamingResponse(
-        io.BytesIO(stream.getvalue().encode("utf-8")),
-        media_type="text/csv",
-        headers={"Content-Disposition": "attachment; filename=dashboard_report.csv"}
+    svc = ApplicationService(uow)
+    return svc.submit_application(
+        lead_id=payload.lead_id,
+        applicant_name=payload.applicant_name,
+        email=payload.email,
+        mobile=payload.mobile,
+        parent_name=payload.parent_name,
+        parent_mobile=payload.parent_mobile,
+        dob=payload.dob,
+        campus_id=payload.campus_id,
+        course_id=payload.course_id,
+        class_id=payload.class_id,
+        quota_category=payload.quota_category
     )
 
 
-@router.get("/dashboard/export/excel")
-def export_dashboard_excel(claims: dict = Depends(require_auth)):
-    excel_mock = b"Excel Workbook Bytes Mock"
-    return Response(
-        content=excel_mock,
-        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        headers={"Content-Disposition": "attachment; filename=dashboard_report.xlsx"}
-    )
+@router.post("/applications/documents", response_model=dict, status_code=status.HTTP_201_CREATED)
+def upload_document(
+    payload: UploadDocumentRequest,
+    uow: UnitOfWork = Depends(get_uow),
+    claims: dict = Depends(get_current_claims)
+):
+    svc = ApplicationService(uow)
+    return svc.upload_document(payload.application_id, payload.document_type, payload.file_name, payload.storage_key)
 
 
-@router.get("/dashboard/export/pdf")
-def export_dashboard_pdf(claims: dict = Depends(require_auth)):
-    pdf_mock = b"%PDF-1.4 Mock PDF Document"
-    return Response(
-        content=pdf_mock,
-        media_type="application/pdf",
-        headers={"Content-Disposition": "attachment; filename=dashboard_report.pdf"}
-    )
+@router.post("/interviews/schedule", response_model=dict, status_code=status.HTTP_201_CREATED)
+def schedule_interview(
+    payload: ScheduleInterviewRequest,
+    uow: UnitOfWork = Depends(get_uow),
+    claims: dict = Depends(require_role(["Super Admin", "admin", "Admissions Officer"]))
+):
+    svc = InterviewService(uow)
+    return svc.schedule_interview(payload.application_id, payload.interviewer_id, payload.interview_date)
+
+
+@router.post("/interviews/{id}/evaluate", response_model=dict)
+def evaluate_interview(
+    id: str,
+    payload: EvaluateInterviewRequest,
+    uow: UnitOfWork = Depends(get_uow),
+    claims: dict = Depends(require_role(["Super Admin", "admin", "Admissions Officer"]))
+):
+    svc = InterviewService(uow)
+    try:
+        return svc.evaluate_interview(id, payload.score, payload.remarks, payload.recommendation)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+
+@router.post("/seat-matrix", response_model=dict, status_code=status.HTTP_201_CREATED)
+def create_seat_matrix(
+    payload: CreateSeatMatrixRequest,
+    uow: UnitOfWork = Depends(get_uow),
+    claims: dict = Depends(require_role(["Super Admin", "admin", "Admissions Officer"]))
+):
+    svc = SeatMatrixService(uow)
+    return svc.create_seat_matrix(payload.campus_id, payload.course_id, payload.class_id, payload.quota_category, payload.total_seats)
+
+
+# 4. OFFERS & ADMISSION CONFIRMATION
+
+@router.post("/offers/generate", response_model=dict, status_code=status.HTTP_201_CREATED)
+def generate_offer(
+    payload: GenerateOfferRequest,
+    uow: UnitOfWork = Depends(get_uow),
+    claims: dict = Depends(require_role(["Super Admin", "admin", "Admissions Officer", "Principal"]))
+):
+    svc = OfferService(uow)
+    try:
+        return svc.generate_offer(payload.application_id, payload.offered_class_id, payload.scholarship_discount, payload.expiry_days)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+
+@router.post("/offers/{id}/accept", response_model=dict)
+def accept_offer(
+    id: str,
+    payload: AcceptOfferRequest,
+    uow: UnitOfWork = Depends(get_uow),
+    claims: dict = Depends(get_current_claims)
+):
+    svc = OfferService(uow)
+    try:
+        return svc.accept_offer(id, payload.accepted_by, payload.fee_paid_amount, payload.payment_reference)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+
+@router.post("/admissions/confirm", response_model=dict)
+def confirm_admission_and_provision(
+    payload: ConfirmAdmissionRequest,
+    uow: UnitOfWork = Depends(get_uow),
+    claims: dict = Depends(require_role(["Super Admin", "admin", "Admissions Officer", "Principal"]))
+):
+    svc = StudentProvisioningService(uow)
+    try:
+        return svc.confirm_admission_and_provision(payload.application_id)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+
+# 5. PARENT PORTAL, ANALYTICS & AUDIT RECONCILIATION
+
+@router.get("/portal/application-status/{id}", response_model=dict)
+def get_parent_application_status(
+    id: str,
+    uow: UnitOfWork = Depends(get_uow),
+    claims: dict = Depends(get_current_claims)
+):
+    svc = ParentPortalCRMService(uow)
+    try:
+        return svc.get_parent_application_status(id)
+    except ValueError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+
+
+@router.get("/analytics/dashboard", response_model=dict)
+def get_analytics_dashboard(
+    uow: UnitOfWork = Depends(get_uow),
+    claims: dict = Depends(require_role(["Super Admin", "admin", "Admissions Officer", "Principal", "Finance Manager"]))
+):
+    svc = AnalyticsService(uow)
+    return svc.get_dashboard_analytics()
+
+
+@router.get("/audit/reconciliation", response_model=dict)
+def reconcile_admissions_audit(
+    uow: UnitOfWork = Depends(get_uow),
+    claims: dict = Depends(require_role(["Super Admin", "admin", "Admissions Officer"]))
+):
+    svc = AuditReconciliationService(uow)
+    return svc.reconcile_admissions_audit()

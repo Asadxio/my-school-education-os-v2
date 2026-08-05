@@ -13,10 +13,11 @@ from src.domain.examination.infrastructure.models import (
     GradeBoundaryModel,
     StudentResultModel,
     ResultPublicationApprovalModel,
-    PromotionRuleModel,
-    ReportCardModel,
+    PromotionRuleModel, ReportCardModel,
     ModerationRequestModel,
     TranscriptModel,
+    ExamModerationRequestModel,
+    GpaAuditModel,
 )
 from src.shared.domain.enums import (
     ExamSessionStatus, MarksEntryStatus,
@@ -342,5 +343,48 @@ class ResultRepository:
                     TranscriptModel.tenant_id == tenant_id,
                     TranscriptModel.deleted_at.is_(None))
             .order_by(TranscriptModel.generated_at.desc())
+            .all()
+        )
+
+
+class ExamModerationRepository:
+    def __init__(self, db: Session):
+        self.db = db
+
+    def save(self, request: ExamModerationRequestModel) -> ExamModerationRequestModel:
+        self.db.add(request)
+        self.db.commit()
+        return request
+
+    def get_by_session(self, exam_session_id: str, tenant_id: str) -> Optional[ExamModerationRequestModel]:
+        return (
+            self.db.query(ExamModerationRequestModel)
+            .filter(
+                ExamModerationRequestModel.exam_session_id == exam_session_id,
+                ExamModerationRequestModel.tenant_id == tenant_id,
+                ExamModerationRequestModel.deleted_at.is_(None)
+            )
+            .first()
+        )
+
+
+class GpaAuditRepository:
+    def __init__(self, db: Session):
+        self.db = db
+
+    def save(self, audit: GpaAuditModel) -> GpaAuditModel:
+        self.db.add(audit)
+        self.db.commit()
+        return audit
+
+    def list_student_history(self, student_id: str, tenant_id: str) -> List[GpaAuditModel]:
+        return (
+            self.db.query(GpaAuditModel)
+            .filter(
+                GpaAuditModel.student_id == student_id,
+                GpaAuditModel.tenant_id == tenant_id,
+                GpaAuditModel.deleted_at.is_(None)
+            )
+            .order_by(GpaAuditModel.timestamp.desc())
             .all()
         )

@@ -32,6 +32,8 @@ class AuditLog(AuditBase):
     performed_at = Column(DateTime, default=lambda: datetime.now(UTC))
     ip_address = Column(String, nullable=True)
     user_agent = Column(String, nullable=True)
+    actor_id = Column(String, nullable=True)
+    correlation_id = Column(String, nullable=True, index=True)
 
 KAFKA_BROKER = os.getenv("KAFKA_BROKER_URL", "kafka:9092")
 if os.getenv("TESTING") == "1":

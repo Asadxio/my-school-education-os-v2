@@ -203,6 +203,7 @@ class StudentResultModel(Base):
     class_id = Column(String, nullable=False)
     section_id = Column(String, nullable=False)
     result_version = Column(Integer, nullable=False, default=1)
+    previous_result_id = Column(String, ForeignKey("student_results.id"), nullable=True)
     subject_breakdown = Column(JSON, nullable=True)   # per-subject marks/grade/GPA snapshot
     total_marks_obtained = Column(Float, nullable=True)
     total_marks_possible = Column(Float, nullable=True)
@@ -339,3 +340,35 @@ class TranscriptModel(Base):
     issued_at = Column(DateTime, nullable=True)
     revoked_at = Column(DateTime, nullable=True)
     reissue_reason = Column(Text, nullable=True)
+
+
+# ─────────────────────────────────────────────────────────────
+# 14. ExamModerationRequestModel & 15. GpaAuditModel (CTO Hardening)
+# ─────────────────────────────────────────────────────────────
+class ExamModerationRequestModel(Base):
+    """Workflow state for exam session result review and approval."""
+    __tablename__ = "exam_moderation_requests"
+
+    id = Column(String, primary_key=True, default=lambda: str(uuid.uuid4()))
+    tenant_id = Column(String, nullable=False, index=True)
+    exam_session_id = Column(String, ForeignKey("exam_sessions.id"), nullable=False, index=True)
+    status = Column(String, nullable=False, default="SUBMITTED")  # SUBMITTED, REVIEWED, APPROVED
+    reviewed_by = Column(String, nullable=True)
+    approved_by = Column(String, nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
+
+
+class GpaAuditModel(Base):
+    """Audit log history tracking GPA recalculations and corrections."""
+    __tablename__ = "gpa_audit_history"
+
+    id = Column(String, primary_key=True, default=lambda: str(uuid.uuid4()))
+    tenant_id = Column(String, nullable=False, index=True)
+    student_id = Column(String, nullable=False, index=True)
+    academic_year_id = Column(String, nullable=False, index=True)
+    old_gpa = Column(Float, nullable=True)
+    new_gpa = Column(Float, nullable=True)
+    reason = Column(String, nullable=False)
+    calculated_by = Column(String, nullable=False)
+    timestamp = Column(DateTime, default=datetime.utcnow, nullable=False)

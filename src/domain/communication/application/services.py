@@ -160,6 +160,61 @@ class CommunicationService:
         )
         self.audit_repo.log_audit(log)
 
+    # ── Event Handlers (called by CommunicationEventConsumer) ──
+
+    def handle_fee_assessed(self, event) -> None:
+        """Create a fee-assessed notification for the student."""
+        payload = event.payload
+        student_id = payload.get("student_id")
+        amount     = payload.get("amount", 0)
+        if not student_id:
+            return
+        tenant_id = getattr(event.metadata, "tenant_id", "default") or "default"
+        notification = NotificationModel(
+            id=str(uuid.uuid4()),
+            tenant_id=tenant_id,
+            recipient_id=student_id,
+            recipient_role="STUDENT",
+            channel=NotificationChannel.IN_APP,
+            title="Fee Assessed",
+            body=f"A fee of {amount:.2f} has been assessed on your account.",
+            event_type=NotificationEventType.FEE_REMINDER,
+            status=NotificationStatus.DELIVERED,
+            delivered_at=datetime.utcnow(),
+        )
+        self.notification_repo.save_notification(notification)
+
+    def send_message(
+        self,
+        recipient_id: str,
+        channel: str,
+        subject: str,
+        body: str,
+        correlation_id: str = "",
+        tenant_id: str = "default",
+    ) -> None:
+        """Generic outbound message dispatcher — creates a Notification record."""
+        try:
+            ch = NotificationChannel(channel)
+        except ValueError:
+            ch = NotificationChannel.IN_APP
+        notification = NotificationModel(
+            id=str(uuid.uuid4()),
+            tenant_id=tenant_id,
+            recipient_id=recipient_id,
+            recipient_role="USER",
+            channel=ch,
+            title=subject,
+            body=body,
+            event_type=NotificationEventType.GENERAL,
+            status=NotificationStatus.DELIVERED,
+            delivered_at=datetime.utcnow(),
+        )
+        self.notification_repo.save_notification(notification)
+
+
+
+
     # ── Announcements (with Versioning — CTO #9) ──────────────
     def create_announcement(
         self, tenant_id: str, campus_id: str, title: str, content: str,

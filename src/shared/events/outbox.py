@@ -1,5 +1,5 @@
-from sqlalchemy import Column, String, JSON, DateTime, Boolean, create_engine, event, Integer
-from sqlalchemy.orm import declarative_base, sessionmaker, with_loader_criteria
+from sqlalchemy import Column, String, JSON, DateTime, Boolean, create_engine, event, Integer, true
+from sqlalchemy.orm import declarative_base, sessionmaker, with_loader_criteria, declared_attr
 from sqlalchemy.orm.session import Session
 from datetime import datetime, UTC
 import os
@@ -7,9 +7,24 @@ import uuid
 
 from src.shared.auth.tenant import TenantContext, UserContext
 
+try:
+    from dotenv import load_dotenv as _load_dotenv
+    _load_dotenv(override=False)   # Only set vars not already in the OS environment
+except ImportError:
+    pass  # python-dotenv not installed; rely on OS env (Docker / CI sets it)
+
 DATABASE_URL = os.getenv("DATABASE_URL", "sqlite:///./platform.db")
+
 if "sqlite" in DATABASE_URL:
-    engine = create_engine(DATABASE_URL, connect_args={"check_same_thread": False})
+    if ":memory:" in DATABASE_URL:
+        from sqlalchemy.pool import StaticPool
+        engine = create_engine(
+            DATABASE_URL,
+            connect_args={"check_same_thread": False},
+            poolclass=StaticPool,
+        )
+    else:
+        engine = create_engine(DATABASE_URL, connect_args={"check_same_thread": False})
 else:
     engine = create_engine(
         DATABASE_URL,
@@ -20,6 +35,7 @@ else:
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 
 class EnterpriseBase:
+    __global_scope__ = False
     tenant_id = Column(String, default="default", index=True, nullable=False)
     created_at = Column(DateTime, default=lambda: datetime.now(UTC))
     updated_at = Column(DateTime, default=lambda: datetime.now(UTC), onupdate=lambda: datetime.now(UTC))
@@ -27,17 +43,24 @@ class EnterpriseBase:
     updated_by = Column(String, nullable=True)
     deleted_at = Column(DateTime, nullable=True)
     deleted_by = Column(String, nullable=True)
+    is_deleted = Column(Boolean, default=False, index=True, nullable=False)
+    version = Column(Integer, default=1, nullable=False)
+
+    @declared_attr
+    def __mapper_args__(cls):
+        return {
+            "version_id_col": cls.version
+        }
+
+class GlobalScopeMixin:
+    """Mixin to explicitly mark database models as globally scoped (RLS bypass)."""
+    __global_scope__ = True
 
 Base = declarative_base(cls=EnterpriseBase)
 
 class BaseEntity(Base):
     __abstract__ = True
     id = Column(String, primary_key=True, default=lambda: str(uuid.uuid4()))
-    version = Column(Integer, default=1, nullable=False)
-
-    __mapper_args__ = {
-        "version_id_col": version
-    }
 
     def restore(self):
         self.deleted_at = None
@@ -53,11 +76,14 @@ def _add_filtering_criteria(execute_state):
     # This ensures row-level isolation and soft-delete semantics globally.
     tenant_id = TenantContext.get_tenant_id()
     
-    # We apply the criteria to all subclasses of EnterpriseBase
+    # We apply the criteria to all subclasses of EnterpriseBase.
+    # Exclude global system models from tenant-based filtering to allow global queries.
     execute_state.statement = execute_state.statement.options(
         with_loader_criteria(
             EnterpriseBase,
-            lambda cls: (cls.tenant_id == tenant_id) & (cls.deleted_at.is_(None)),
+            lambda cls: (
+                true() if getattr(cls, "__global_scope__", False) else (cls.tenant_id == tenant_id)
+            ) & (cls.deleted_at.is_(None)) & (cls.is_deleted.is_(False)),
             include_aliases=True
         )
     )

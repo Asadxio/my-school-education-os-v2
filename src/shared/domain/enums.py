@@ -10,10 +10,19 @@ class AdmissionStatus(str, Enum):
     WAITLISTED = "WAITLISTED"
 
 class StudentStatus(str, Enum):
+    PRE_REGISTERED = "PRE_REGISTERED"
+    APPLICANT = "APPLICANT"
+    ADMITTED = "ADMITTED"
     ACTIVE = "ACTIVE"
-    INACTIVE = "INACTIVE"
-    GRADUATED = "GRADUATED"
+    ON_LEAVE = "ON_LEAVE"
     SUSPENDED = "SUSPENDED"
+    PROMOTED = "PROMOTED"
+    TRANSFERRED = "TRANSFERRED"
+    GRADUATED = "GRADUATED"
+    ALUMNI = "ALUMNI"
+    WITHDRAWN = "WITHDRAWN"
+    ARCHIVED = "ARCHIVED"
+    INACTIVE = "INACTIVE"
 
 class Gender(str, Enum):
     MALE = "MALE"
@@ -232,6 +241,7 @@ class NotificationEventType(str, Enum):
     PTM_ALERT = "PTM_ALERT"
     LEAVE_APPROVED = "LEAVE_APPROVED"
     TIMETABLE_CHANGED = "TIMETABLE_CHANGED"
+    GENERAL = "GENERAL"
 
 class ConversationType(str, Enum):
     DIRECT = "DIRECT"

@@ -67,6 +67,21 @@ def client(db):
     def override_db():
         yield db
     app.dependency_overrides[get_db] = override_db
+
+    # Override auth to return mock claims for test client
+    from src.shared.auth.dependencies import require_auth
+    from src.shared.auth.tenant import TenantContext, UserContext
+    async def mock_auth():
+        TenantContext.set_tenant_id("test_tenant")
+        UserContext.set_user_id("test_admin_user")
+        return {
+            "sub": "test_admin_user",
+            "tenant_id": "test_tenant",
+            "realm_access": {
+                "roles": ["Super Admin", "admin", "registrar", "Principal", "finance_admin", "accountant"]
+            }
+        }
+    app.dependency_overrides[require_auth] = mock_auth
     return TestClient(app)
 
 

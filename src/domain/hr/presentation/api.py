@@ -15,8 +15,21 @@ router = APIRouter(prefix="/api/v1/hr", tags=["HR"])
 tracer = trace.get_tracer("hr_service")
 
 
-def get_service() -> HRService:
-    raise NotImplementedError()
+from sqlalchemy.orm import Session
+from src.shared.events.outbox import SessionLocal
+from src.domain.hr.infrastructure.repositories import HRRepository
+
+def get_db():
+    db = SessionLocal()
+    try:
+        yield db
+    finally:
+        db.close()
+
+def get_service(db: Session = Depends(get_db)) -> HRService:
+    repo = HRRepository(db)
+    return HRService(repo)
+
 
 
 # ── Employees ─────────────────────────────────────────────────────────────────
