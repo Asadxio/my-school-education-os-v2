@@ -4,7 +4,7 @@ from sqlalchemy.orm import sessionmaker
 from fastapi.testclient import TestClient
 
 # Import all models to bind them to the single testing engine
-# Import all models to bind them to the single testing engine
+import src.domain.academics.infrastructure.models
 from src.domain.crm.infrastructure.models import LeadModel, EnquiryModel, FollowUpModel
 from src.domain.admissions.infrastructure.models import ApplicantDB, AdmissionDocumentDB
 from src.domain.students.infrastructure.models import StudentDB, GuardianDB

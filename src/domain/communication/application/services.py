@@ -12,7 +12,10 @@ from typing import List, Dict, Any, Optional, Tuple
 from datetime import date, datetime, time
 import uuid
 
+import logging
 from sqlalchemy.orm import Session
+
+logger = logging.getLogger(__name__)
 
 from src.domain.communication.infrastructure.models import (
     AnnouncementModel, AnnouncementVersionModel, AnnouncementReadReceiptModel,
