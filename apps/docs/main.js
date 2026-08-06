@@ -1,10 +1,10 @@
-// Handle sidebar tab switching
+// Handle sidebar tab switching & interactive copy buttons
 document.addEventListener('DOMContentLoaded', () => {
   const sidebarLinks = document.querySelectorAll('.sidebar .nav-link');
   const sections = document.querySelectorAll('.content .doc-section');
 
   function showSection(hash) {
-    if (!hash) hash = '#intro';
+    if (!hash || hash === '#') hash = '#intro';
     
     // Deactivate all links & sections
     sidebarLinks.forEach(link => link.classList.remove('active'));
@@ -23,7 +23,6 @@ document.addEventListener('DOMContentLoaded', () => {
   // Monitor link clicks
   sidebarLinks.forEach(link => {
     link.addEventListener('click', (e) => {
-      // Allow default hash navigation behavior
       const hash = link.getAttribute('href');
       showSection(hash);
     });
@@ -33,13 +32,34 @@ document.addEventListener('DOMContentLoaded', () => {
   if (window.location.hash) {
     showSection(window.location.hash);
   }
+
+  // Add Copy buttons to pre code blocks
+  document.querySelectorAll('pre code').forEach((codeBlock) => {
+    const pre = codeBlock.parentNode;
+    if (pre.querySelector('.copy-btn')) return;
+    
+    const copyBtn = document.createElement('button');
+    copyBtn.className = 'copy-btn';
+    copyBtn.innerText = 'Copy';
+    copyBtn.addEventListener('click', () => {
+      navigator.clipboard.writeText(codeBlock.innerText).then(() => {
+        copyBtn.innerText = 'Copied!';
+        copyBtn.style.background = '#10b981';
+        setTimeout(() => {
+          copyBtn.innerText = 'Copy';
+          copyBtn.style.background = '';
+        }, 2000);
+      });
+    });
+    pre.style.position = 'relative';
+    pre.appendChild(copyBtn);
+  });
 });
 
 // Search filter implementation
 function searchDocs() {
   const query = document.getElementById('search-input').value.toLowerCase();
   const sections = document.querySelectorAll('.content .doc-section');
-  const links = document.querySelectorAll('.sidebar .nav-link');
 
   sections.forEach(section => {
     const text = section.innerText.toLowerCase();

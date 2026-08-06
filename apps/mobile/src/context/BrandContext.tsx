@@ -1,5 +1,7 @@
 import React, { createContext, useContext, useState, useEffect, ReactNode } from "react";
 
+import { ENV_CONFIG } from "../config/env";
+
 export interface BrandConfig {
   appName: string;
   shortName: string;
@@ -46,7 +48,7 @@ export function BrandProvider({ children }: { children: ReactNode }) {
     try {
       setLoading(true);
       // Construct dynamic API query
-      const url = `http://localhost:8000/api/v1/branding/resolve${tenantId ? `?tenant_id=${tenantId}` : ""}`;
+      const url = `${ENV_CONFIG.apiBaseUrl}/api/v1/branding/resolve${tenantId ? `?tenant_id=${tenantId}` : ""}`;
       const response = await fetch(url);
       if (response.ok) {
         const data = await response.json();

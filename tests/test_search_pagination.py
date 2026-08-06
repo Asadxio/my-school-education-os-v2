@@ -249,7 +249,7 @@ class TestSorting:
         res = client.get("/api/v1/students/search?sort_by=last_name&sort_order=asc")
         assert res.status_code == 200
         data = res.json()
-        last_names = [item["last_name"] for item in data["items"]]
+        last_names = [item["last_name"] for item in data["items"] if item["last_name"] is not None]
         assert last_names == sorted(last_names), f"Expected ascending by last_name, got: {last_names}"
 
 

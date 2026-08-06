@@ -1,16 +1,24 @@
-# Security Policy
+# Security Policy — My School Education OS
 
 ## Supported Versions
 
-We support security updates for the following release targets:
-
-| Version | Supported |
-| --- | --- |
-| 1.1.x | Yes |
-| 1.0.x | Yes |
+| Version | Supported          |
+| ------- | ------------------ |
+| 1.0.x   | :white_check_mark: |
+| < 1.0   | :x:                |
 
 ## Reporting a Vulnerability
 
-Please do not report security vulnerabilities publicly in GitHub Issues. Send security reports via email to: `security@myschoolos.com`.
+We take system security seriously. If you discover a potential security vulnerability, please do NOT create a public issue.
 
-We aim to acknowledge reports within 48 hours and provide a resolved path/patch release within 7 days.
+Instead, please send an email to **security@myschool-education.com** containing:
+- Description of the vulnerability and impact.
+- Step-by-step instructions or proof-of-concept script.
+- Target endpoints or components affected.
+
+We acknowledge security disclosures within 48 hours and work to issue fixes promptly.
+
+## Security Practices
+- All API communication enforces TLS 1.3 encryption.
+- Multi-tenant data is logically isolated via database repository context filters.
+- Sensitive environment variables and secrets must be injected via secure Secret Managers (`NETLIFY_AUTH_TOKEN`, `DATABASE_URL`, `KEYCLOAK_CLIENT_SECRET`).

@@ -37,7 +37,7 @@ import src.shared.events.audit
 import src.domain.ai.infrastructure.models
 import src.domain.lms.domain.models
 import src.domain.transport.domain.models
-import src.domain.hostel.domain.models
+import src.domain.hostel.infrastructure.models
 import src.domain.timetable.infrastructure.models
 import src.domain.onboarding.infrastructure.models
 import src.domain.billing.infrastructure.models

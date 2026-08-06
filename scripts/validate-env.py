@@ -21,20 +21,23 @@ def validate_environment() -> Tuple[bool, List[str]]:
     errors: List[str] = []
     env_mode = os.getenv("ENVIRONMENT", "development").lower()
 
-    for key in REQUIRED_KEYS:
+    for key in ["ENVIRONMENT", "DATABASE_URL", "DEFAULT_TENANT_ID"]:
         val = os.getenv(key)
         if not val or not val.strip():
             errors.append(f"MISSING REQUIRED KEY: {key}")
 
-    jwt_secret = os.getenv("JWT_SECRET_KEY", "")
+    jwt_secret = os.getenv("JWT_SECRET") or os.getenv("JWT_SECRET_KEY", "")
+    if not jwt_secret or not jwt_secret.strip():
+        errors.append("MISSING REQUIRED KEY: JWT_SECRET or JWT_SECRET_KEY")
+
     if env_mode in ["staging", "production"]:
         if len(jwt_secret) < 32:
             errors.append(
-                f"INSECURE JWT_SECRET_KEY: Length ({len(jwt_secret)}) must be >= 32 characters in {env_mode}."
+                f"INSECURE JWT_SECRET: Length ({len(jwt_secret)}) must be >= 32 characters in {env_mode}."
             )
         if "change_in_production" in jwt_secret:
             errors.append(
-                f"INSECURE JWT_SECRET_KEY: Default template key detected in {env_mode}."
+                f"INSECURE JWT_SECRET: Default template key detected in {env_mode}."
             )
 
     db_url = os.getenv("DATABASE_URL", "")

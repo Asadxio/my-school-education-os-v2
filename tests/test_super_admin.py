@@ -28,24 +28,24 @@ def db_session():
 def test_tenant_state_machine_transitions(db_session: Session):
     tenant = TenantRegistryDB(
         tenant_id="state_test_school",
+        slug="state-test-school",
+        display_name="State Test School",
         legal_name="State Test School",
-        status="PROVISIONED"
+        status="ACTIVE"  # Start from ACTIVE — a valid state in the new machine
     )
     db_session.add(tenant)
     db_session.commit()
 
-    # Valid transitions
-    assert TenantStateMachine.transition_to(tenant, "TRIAL") == "TRIAL"
-    assert TenantStateMachine.transition_to(tenant, "ACTIVE") == "ACTIVE"
+    # Valid transitions from ACTIVE
     assert TenantStateMachine.transition_to(tenant, "SUSPENDED") == "SUSPENDED"
+    assert TenantStateMachine.transition_to(tenant, "ACTIVE") == "ACTIVE"
+    assert TenantStateMachine.transition_to(tenant, "GRACE_PERIOD") == "GRACE_PERIOD"
+    assert TenantStateMachine.transition_to(tenant, "EXPIRED") == "EXPIRED"
     assert TenantStateMachine.transition_to(tenant, "ARCHIVED") == "ARCHIVED"
-    
-    # Restore path
-    assert TenantStateMachine.transition_to(tenant, "PROVISIONED") == "PROVISIONED"
 
-    # Illegal transition
+    # Illegal transition: ARCHIVED -> SUSPENDED is not allowed
     with pytest.raises(TenantStateError):
-        TenantStateMachine.transition_to(tenant, "ARCHIVED") # cannot transition PROVISIONED -> ARCHIVED
+        TenantStateMachine.transition_to(tenant, "SUSPENDED")  # ARCHIVED -> SUSPENDED is illegal
 
     # Clean up
     db_session.delete(tenant)
@@ -243,8 +243,10 @@ def test_super_admin_endpoints(db_session: Session):
     # 1. Create a tenant registry entry
     tenant = TenantRegistryDB(
         tenant_id="test_admin_school",
+        slug="test-admin-school",
+        display_name="Admin Academy",
         legal_name="Admin Academy",
-        status="PROVISIONED"
+        status="ACTIVE"  # PROVISIONED is no longer a valid state; use ACTIVE
     )
     db_session.add(tenant)
     db_session.commit()
@@ -271,6 +273,8 @@ def test_super_admin_endpoints(db_session: Session):
     assert "Correlation ID:" in audit.changes
     assert "Outcome: SUCCESS" in audit.changes
 
-    # Clean up
+    # Clean up — refresh first to pick up latest version (avoid StaleDataError from optimistic locking)
+    db_session.expire(tenant)
+    db_session.refresh(tenant)
     db_session.delete(tenant)
     db_session.commit()

@@ -7,9 +7,17 @@
     "strict": true,
     "skipLibCheck": true,
     "paths": {
-      "@myschool/shared": ["../../packages/shared/src"]
+      "@myschool/shared": [
+        "../../packages/shared/src"
+      ]
     }
   },
-  "include": ["**/*.ts", "**/*.tsx"],
-  "exclude": ["node_modules"]
+  "include": [
+    "**/*.ts",
+    "**/*.tsx"
+  ],
+  "exclude": [
+    "node_modules"
+  ],
+  "extends": "expo/tsconfig.base"
 }

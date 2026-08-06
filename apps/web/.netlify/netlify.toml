@@ -15,7 +15,6 @@ package = "@netlify/plugin-nextjs"
 publish = "C:\\Users\\xioas\\OneDrive\\Desktop\\silly-volta\\apps\\web\\out"
 publishOrigin = "config"
 commandOrigin = "config"
-base = "C:\\Users\\xioas\\OneDrive\\Desktop\\silly-volta\\apps\\web"
 command = "npm run build"
 
 [build.environment]

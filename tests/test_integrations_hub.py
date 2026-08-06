@@ -1,9 +1,51 @@
 import pytest
+from unittest.mock import patch
 from fastapi.testclient import TestClient
 from src.domain.integrations.main import app
 from src.domain.integrations.application.services import CircuitBreaker, CircuitBreakerOpenException
 
+from src.shared.auth.dependencies import require_auth
+
 client = TestClient(app)
+
+@pytest.fixture(autouse=True)
+def mock_integration_adapters():
+    app.dependency_overrides[require_auth] = lambda: {"sub": "test_user_id", "tenant_id": "test_tenant"}
+
+    with patch("src.domain.integrations.infrastructure.adapters.RazorpayAdapter.process_payment") as mock_pay, \
+         patch("src.domain.integrations.infrastructure.adapters.GoogleLoginAdapter.authenticate_token") as mock_auth, \
+         patch("src.domain.integrations.infrastructure.adapters.FirebasePushAdapter.send_push_notification") as mock_push, \
+         patch("src.domain.integrations.infrastructure.adapters.SendGridEmailAdapter.send_email") as mock_email, \
+         patch("src.domain.integrations.infrastructure.adapters.GoogleMeetAdapter.create_meeting_room") as mock_meet, \
+         patch("src.domain.integrations.infrastructure.adapters.TwilioSmsAdapter.send_sms") as mock_sms, \
+         patch("src.domain.integrations.infrastructure.adapters.TwilioWhatsAppAdapter.send_whatsapp") as mock_wa:
+         
+        mock_pay.return_value = {
+            "id": "pay_123",
+            "amount": 1500.0,
+            "currency": "INR",
+            "status": "authorized",
+            "provider": "razorpay"
+        }
+        mock_auth.return_value = {
+            "email": "user@gmail.com",
+            "name": "Test User",
+            "sub": "google-oauth2|123456",
+            "issuer": "accounts.google.com",
+            "picture": "http://image",
+            "email_verified": True
+        }
+        mock_push.return_value = True
+        mock_email.return_value = True
+        mock_sms.return_value = True
+        mock_wa.return_value = True
+        mock_meet.return_value = {
+            "meeting_id": "meet-abc-xyz-123",
+            "join_url": "https://meet.google.com/abc-xyz-123",
+            "topic": "Organic Chemistry Lab 2",
+            "html_link": "http://calendar"
+        }
+        yield
 
 def test_list_providers():
     res = client.get("/api/v1/integrations/providers")
@@ -87,6 +129,28 @@ def test_google_meet_creation():
     data = res.json()
     assert "meet.google.com" in data["join_url"]
     assert data["meeting_id"] == "meet-abc-xyz-123"
+
+
+def test_twilio_sms():
+    payload = {
+        "provider_name": "twilio_sms",
+        "recipient": "+1234567890",
+        "body": "Your child was marked absent."
+    }
+    res = client.post("/api/v1/integrations/sms", json=payload)
+    assert res.status_code == 200
+    assert res.json()["success"] is True
+
+
+def test_twilio_whatsapp():
+    payload = {
+        "provider_name": "twilio_whatsapp",
+        "recipient": "+1234567890",
+        "body": "Fee payment reminder."
+    }
+    res = client.post("/api/v1/integrations/whatsapp", json=payload)
+    assert res.status_code == 200
+    assert res.json()["success"] is True
 
 
 def test_circuit_breaker_behavior():

@@ -91,7 +91,7 @@ HEALTHCHECK \
     --timeout=5s \
     --start-period=30s \
     --retries=3 \
-    CMD curl -f http://localhost:8000/health || exit 1
+    CMD curl -f http://localhost:${PORT:-8000}/health || exit 1
 
 # tini as PID 1 — ensures proper signal forwarding and zombie reaping
 ENTRYPOINT ["/usr/bin/tini", "--"]

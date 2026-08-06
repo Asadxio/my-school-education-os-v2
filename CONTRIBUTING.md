@@ -1,30 +1,16 @@
 # Contributing to My School Education OS
 
-Thank you for your interest in contributing to My School Education OS! We welcome all contributions that improve the quality, accessibility, and utility of this platform.
+Thank you for your interest in contributing to My School Education OS!
 
-## 1. Code of Conduct
+## Code of Conduct
+All contributors are expected to adhere to our [Code of Conduct](CODE_OF_CONDUCT.md).
 
-By participating, you agree to uphold our [Code of Conduct](CODE_OF_CONDUCT.md).
+## Development Workflow
+1. Fork the repository and create a feature branch (`git checkout -b feature/amazing-feature`).
+2. Ensure your changes follow repository architecture patterns (Domain-Driven Design, FastAPI microservices, Next.js App Router).
+3. Run local unit tests (`pytest`) and verify Next.js application builds (`npm --prefix apps/web run build`).
+4. Commit your changes using conventional commit messages (`feat: add new feature`, `fix: resolve issue`).
+5. Push to your branch and open a Pull Request against `main`.
 
-## 2. Getting Started
-
-1. Fork the repository.
-2. Clone your fork:
-   ```bash
-   git clone https://github.com/<your-username>/my-school-education-os.git
-   ```
-3. Create a branch for your feature or bug fix:
-   ```bash
-   git checkout -b feat/your-feature-name
-   ```
-4. Set up environment values by copying `.env.example` to `.env`.
-5. Install dependencies and run tests:
-   ```bash
-   python -m pytest
-   ```
-
-## 3. Pull Request Guidelines
-
-* Enforce clean code and architecture bounds (no circular domain dependencies).
-* Ensure type checks, formatting, and unit tests pass cleanly.
-* Document all interface changes.
+## Security & Confidentiality
+Never commit real API keys, database credentials, or secret tokens. Review our [Security Policy](SECURITY.md) for responsible vulnerability disclosure.

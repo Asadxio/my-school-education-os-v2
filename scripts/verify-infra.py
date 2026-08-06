@@ -80,11 +80,11 @@ class InfraVerifier:
             "Docker Compose (Monitoring)",
         )
         self.check_file_exists(
-            os.path.join(project_root, "backend", "Dockerfile"),
+            os.path.join(project_root, "Dockerfile"),
             "Backend Dockerfile",
         )
         self.check_file_exists(
-            os.path.join(project_root, "apps", "web", "Dockerfile"),
+            os.path.join(project_root, "Dockerfile"),
             "Web Dockerfile",
         )
         print()
@@ -100,15 +100,15 @@ class InfraVerifier:
         # 4. Database Migration Framework
         print("[4/6] Database Migration Framework")
         self.check_file_exists(
-            os.path.join(project_root, "backend", "alembic.ini"),
+            os.path.join(project_root, "alembic.ini"),
             "Alembic Configuration",
         )
         self.check_file_exists(
-            os.path.join(project_root, "backend", "alembic", "env.py"),
+            os.path.join(project_root, "alembic", "env.py"),
             "Alembic Environment",
         )
         self.check_directory_exists(
-            os.path.join(project_root, "backend", "alembic", "versions"),
+            os.path.join(project_root, "alembic", "versions"),
             "Alembic Versions Directory",
         )
         print()

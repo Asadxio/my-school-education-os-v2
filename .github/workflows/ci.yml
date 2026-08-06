@@ -2,46 +2,118 @@ name: CI Pipeline
 
 on:
   push:
-    branches: [ main ]
+    branches: [ main, develop ]
   pull_request:
     branches: [ main ]
 
 jobs:
   backend-tests:
+    name: Backend — Unit & Integration Tests
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.11", "3.12"]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+
+      - name: Install production dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Install dev/test dependencies
+        run: |
+          pip install -r requirements-dev.txt
+
+      - name: Run backend tests with coverage
+        env:
+          TESTING: "1"
+          DATABASE_URL: "sqlite:///:memory:"
+          KAFKA_BROKERS: "mock"
+          OTEL_SDK_DISABLED: "true"
+        run: |
+          python -m pytest --tb=short -q --cov=src --cov-report=xml --cov-report=term-missing
+
+      - name: Upload coverage report
+        uses: codecov/codecov-action@v4
+        if: matrix.python-version == '3.11'
+        with:
+          file: coverage.xml
+          fail_ci_if_error: false
+
+  lint:
+    name: Code Quality — Lint & Format
     runs-on: ubuntu-latest
     steps:
-    - uses: actions/checkout@v3
+      - uses: actions/checkout@v4
 
-    - name: Set up Python
-      uses: actions/setup-python@v4
-      with:
-        python-version: '3.11'
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
 
-    - name: Install dependencies
-      run: |
-        python -m pip install --upgrade pip
-        pip install -r requirements.txt || pip install pytest anyio fastapi sqlalchemy pydantic httpx redis opentelemetry-api opentelemetry-sdk
+      - name: Install linting tools
+        run: |
+          pip install ruff black==24.4.2 isort
 
-    - name: Run backend tests
-      run: |
-        python -m pytest
+      - name: Ruff lint
+        run: ruff check src/ tests/ --output-format=github
+
+      - name: Black format check
+        run: black --check --diff src/ tests/
+
+      - name: isort import check
+        run: isort --check-only --diff src/ tests/
 
   mobile-typecheck:
+    name: Mobile — TypeScript Check
     runs-on: ubuntu-latest
     steps:
-    - uses: actions/checkout@v3
+      - uses: actions/checkout@v4
 
-    - name: Set up Node.js
-      uses: actions/setup-node@v3
-      with:
-        node-version: '18'
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: apps/mobile/package-lock.json
 
-    - name: Install mobile dependencies
-      run: |
-        cd apps/mobile
-        npm install --legacy-peer-deps
+      - name: Install mobile dependencies
+        run: |
+          cd apps/mobile
+          npm install --legacy-peer-deps
 
-    - name: Run TypeScript typecheck
-      run: |
-        cd apps/mobile
-        npm run typecheck
+      - name: Run TypeScript typecheck
+        run: |
+          cd apps/mobile
+          npm run typecheck
+
+  docker-build-check:
+    name: Docker — Build Validation
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Validate Docker build (no push)
+        uses: docker/build-push-action@v5
+        with:
+          context: .
+          push: false
+          tags: education-os:ci-test
+          build-args: |
+            APP_VERSION=ci
+            GIT_COMMIT=${{ github.sha }}
+            BUILD_TIMESTAMP=${{ github.event.head_commit.timestamp }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max

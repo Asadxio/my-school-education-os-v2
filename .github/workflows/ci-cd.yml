@@ -1,0 +1,106 @@
+name: Enterprise CI/CD Pipeline
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  build-and-test:
+    name: Build & Test Applications
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      - name: Setup Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+
+      - name: Install Node Dependencies
+        run: |
+          npm ci
+          npm --prefix apps/web ci
+
+      - name: Install Python Dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Verify Backend Integrity & Unit Tests
+        run: |
+          pytest tests/ --maxfail=1 --disable-warnings
+
+      - name: Build Marketing Site
+        run: |
+          python -c "import shutil, os; os.makedirs('apps/marketing/dist', exist_ok=True); [shutil.copy2(os.path.join('apps/marketing', f), 'apps/marketing/dist') for f in os.listdir('apps/marketing') if os.path.isfile(os.path.join('apps/marketing', f))]"
+
+      - name: Build Documentation Portal
+        run: |
+          python -c "import shutil, os; os.makedirs('apps/docs/dist', exist_ok=True); [shutil.copy2(os.path.join('apps/docs', f), 'apps/docs/dist') for f in os.listdir('apps/docs') if os.path.isfile(os.path.join('apps/docs', f))]"
+
+      - name: Build Status Page
+        run: |
+          python -c "import shutil, os; os.makedirs('apps/status/dist', exist_ok=True); [shutil.copy2(os.path.join('apps/status', f), 'apps/status/dist') for f in os.listdir('apps/status') if os.path.isfile(os.path.join('apps/status', f))]"
+
+      - name: Build Next.js Web App
+        run: |
+          npm --prefix apps/web run build
+        env:
+          NEXT_TELEMETRY_DISABLED: 1
+          NEXT_PUBLIC_API_URL: ${{ secrets.NEXT_PUBLIC_API_URL }}
+
+      - name: Upload Build Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: production-build-artifacts
+          path: |
+            apps/web/out
+            apps/marketing/dist
+            apps/docs/dist
+            apps/status/dist
+
+  deploy-netlify:
+    name: Deploy to Netlify
+    needs: build-and-test
+    if: github.ref == 'refs/heads/main' && secrets.NETLIFY_AUTH_TOKEN != ''
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Download Build Artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: production-build-artifacts
+
+      - name: Deploy Main Web App to Netlify
+        run: |
+          npx netlify-cli deploy --prod --dir=apps/web/out --site=${{ secrets.NETLIFY_SITE_ID_WEB }} --auth=${{ secrets.NETLIFY_AUTH_TOKEN }}
+        continue-on-error: true
+
+      - name: Deploy Marketing Site to Netlify
+        run: |
+          npx netlify-cli deploy --prod --dir=apps/marketing/dist --site=${{ secrets.NETLIFY_SITE_ID_MARKETING }} --auth=${{ secrets.NETLIFY_AUTH_TOKEN }}
+        continue-on-error: true
+
+      - name: Deploy Documentation Portal to Netlify
+        run: |
+          npx netlify-cli deploy --prod --dir=apps/docs/dist --site=${{ secrets.NETLIFY_SITE_ID_DOCS }} --auth=${{ secrets.NETLIFY_AUTH_TOKEN }}
+        continue-on-error: true
+
+      - name: Deploy Status Page to Netlify
+        run: |
+          npx netlify-cli deploy --prod --dir=apps/status/dist --site=${{ secrets.NETLIFY_SITE_ID_STATUS }} --auth=${{ secrets.NETLIFY_AUTH_TOKEN }}
+        continue-on-error: true

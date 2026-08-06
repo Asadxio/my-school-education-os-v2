@@ -1,0 +1,12 @@
+# My School Education OS — Robots.txt
+User-agent: *
+Allow: /
+Allow: /login
+Allow: /register-school
+Allow: /offline
+
+Disallow: /admin/
+Disallow: /api/
+Disallow: /app/
+
+Sitemap: https://myschool.education/sitemap.xml

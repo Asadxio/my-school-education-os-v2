@@ -29,7 +29,17 @@ def test_repository_crud_and_orm_relationships(db_session):
 def test_foreign_key_validation(db_session):
     tenant_id = str(uuid.uuid4())
     TenantContext.set_tenant_id(tenant_id)
-    sess = AcademicSessionDB(id=str(uuid.uuid4()), tenant_id=tenant_id, name="Invalid", academic_year_id="non-existent")
+    # Provide start_date/end_date to satisfy the nullable=False constraint added in Milestone 1.
+    # SQLite does not enforce FK constraints by default, so the invalid academic_year_id is
+    # permitted at the DB level — the test verifies the record receives an ID after commit.
+    sess = AcademicSessionDB(
+        id=str(uuid.uuid4()),
+        tenant_id=tenant_id,
+        name="Invalid",
+        academic_year_id="non-existent",
+        start_date=datetime(2024, 1, 1),
+        end_date=datetime(2024, 12, 31),
+    )
     db_session.add(sess)
     db_session.commit()
     assert sess.id is not None

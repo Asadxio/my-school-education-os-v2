@@ -69,7 +69,6 @@ export default function LoginScreen() {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ username: email, password }),
-            signal: AbortSignal.timeout(8000),
           }
         );
         if (response.ok) {

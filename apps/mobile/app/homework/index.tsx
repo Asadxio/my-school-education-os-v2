@@ -23,9 +23,9 @@ export default function HomeworkScreen() {
       const storedRole = await AsyncStorage.getItem('userRole') || 'student';
       setRole(storedRole);
       
-      const res = await mobileEnterpriseFetch<any>('/lms/assignments');
-      if (res.success && res.data) {
-        setAssignments(res.data.items || res.data || []);
+      const res = await mobileEnterpriseFetch<any>('/api/v1/lms/coursework?campus_id=campus_01&tenant_id=default');
+      if (Array.isArray(res) || res.success || res.id || (res.success !== false && !res.error_code)) {
+        setAssignments(Array.isArray(res) ? res : (res.data?.items || res.data || []));
       }
     } catch (e) {
       Alert.alert('Error', 'Failed to load assignments');
@@ -47,20 +47,27 @@ export default function HomeworkScreen() {
     
     setLoading(true);
     try {
+      const userId = await AsyncStorage.getItem('userId') || 'usr_teacher_01';
       const payload = {
-        id: 'asg_' + Math.random().toString(36).substring(2, 9),
+        campus_id: 'campus_01',
         title,
         description,
-        due_date: new Date(Date.now() + 86400000 * 3).toISOString().split('T')[0] // 3 days from now
+        subject_id: 'subj_math_01',
+        class_id: 'cls_10_01',
+        section_id: 'sec_a_01',
+        teacher_id: userId,
+        due_date: new Date(Date.now() + 86400000 * 3).toISOString(), // 3 days from now
+        max_marks: 100,
+        coursework_type: 'HOMEWORK',
       };
       
-      const res = await mobileEnterpriseFetch('/lms/assignments', {
+      const res = await mobileEnterpriseFetch('/api/v1/lms/coursework?tenant_id=default', {
         method: 'POST',
         body: JSON.stringify(payload),
         allowOfflineQueue: true // Support offline creation
       });
 
-      if (res.success) {
+      if (res && (res.success || res.id || (res.success !== false && !res.error_code))) {
         Alert.alert('Success', 'Homework assignment created.');
         setTitle('');
         setDescription('');

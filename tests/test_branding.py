@@ -105,6 +105,8 @@ def test_branding_resolution_cascade(db_session):
     # Setup Tenant B (No specific tenant branding, but belongs to Org A)
     db_session.add(TenantRegistryDB(
         tenant_id="school_b",
+        slug="school-b",
+        display_name="Oakridge B",
         legal_name="Oakridge B",
         organization_id="org_a"
     ))
@@ -117,6 +119,8 @@ def test_branding_resolution_cascade(db_session):
     # Setup Tenant C (With specific tenant overrides)
     db_session.add(TenantRegistryDB(
         tenant_id="school_c",
+        slug="school-c",
+        display_name="Oakridge C",
         legal_name="Oakridge C",
         organization_id="org_a"
     ))

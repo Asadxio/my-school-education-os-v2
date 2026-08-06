@@ -88,6 +88,20 @@ export async function mobileEnterpriseFetch<T = unknown>(
       clearTimeout(timeoutHandle);
       attempt++;
       if (attempt > retries) {
+        if (allowOfflineQueue && rest.method && rest.method !== 'GET') {
+          try {
+            offlineManager.enqueueRequest({
+              id: requestId,
+              url,
+              method: rest.method,
+              payload: rest.body ? JSON.parse(rest.body as string) : undefined,
+              timestamp: new Date().toISOString(),
+              tenantId,
+            });
+          } catch (e) {
+            // Ignore parse errors
+          }
+        }
         return {
           success: false,
           message:

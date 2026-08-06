@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>School Onboarding & Migration Guide — My School Education OS</title>
+  <meta name="description" content="Step-by-step school onboarding and data migration playbook for My School Education OS administrators.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <div class="topbar-container">
+      <div class="brand">
+        <a href="index.html" style="text-decoration:none; color:inherit;">
+          <span class="logo-icon">📚</span>
+          <span class="logo-text">MySchool OS <span class="sub">Onboarding Playbook</span></span>
+        </a>
+      </div>
+      <div class="nav-links">
+        <a href="index.html">Docs Portal</a>
+        <a href="release-notes.html">Release Notes</a>
+      </div>
+    </div>
+  </header>
+
+  <div class="docs-wrapper" style="max-width: 900px; margin: 40px auto; padding: 0 20px;">
+    <main class="content">
+      <section class="doc-section active">
+        <h1>Institution Onboarding & Migration Playbook</h1>
+        <p>This playbook outlines the recommended 4-step onboarding timeline for transitioning a school onto MySchool Education OS.</p>
+
+        <h3 style="margin-top: 24px; color:#818cf8;">Step 1: School Registration & Tenant Provisioning (Day 1)</h3>
+        <p>Submit your institution details via the <code>/register-school</code> portal wizard. The system provisions your isolated tenant schema, initializes default role permissions, and creates your Principal Administrator account credentials.</p>
+
+        <h3 style="margin-top: 24px; color:#818cf8;">Step 2: Core Academic & HR Configuration (Days 2-3)</h3>
+        <p>Define academic years, terms, campuses, classes, and subjects. Import employee profiles in the HR module and map teachers to their respective subjects.</p>
+
+        <h3 style="margin-top: 24px; color:#818cf8;">Step 3: Student & Guardian Data Import (Days 4-5)</h3>
+        <p>Bulk import student rosters using CSV templates or REST API endpoints. Linked parent/guardian accounts are automatically generated and sent login invitations via email or SMS.</p>
+
+        <h3 style="margin-top: 24px; color:#818cf8;">Step 4: Go-Live & Portal Activation (Day 7)</h3>
+        <p>Activate teacher attendance marking, fee invoicing schedules, and student/parent portal access. Conduct staff training using our interactive portal walkthroughs.</p>
+      </section>
+    </main>
+  </div>
+</body>
+</html>

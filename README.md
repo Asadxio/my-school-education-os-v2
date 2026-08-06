@@ -91,6 +91,26 @@ npm run start
 
 ---
 
-## 6. License
+## 6. Continuous Integration & Production Deployment
 
-Distributed under the MIT License. See [LICENSE](LICENSE) for more details.
+### GitHub Actions CI/CD Pipeline
+Our master workflow is configured in `.github/workflows/ci-cd.yml`:
+- **Automated Testing**: Runs pytest suite and Python integrity checks.
+- **Multi-App Build Pipeline**: Builds `apps/web`, `apps/marketing`, `apps/docs`, and `apps/status`.
+- **Dependency Caching**: Utilizes Node and Pip caching to optimize build times.
+
+### Required Secrets for Automated Netlify Deployment
+Configure the following secrets in GitHub Repository Settings (`Settings -> Secrets and variables -> Actions`):
+- `NETLIFY_AUTH_TOKEN`: Netlify Personal Access Token.
+- `NETLIFY_SITE_ID_WEB`: Site ID for `myschool-app`.
+- `NETLIFY_SITE_ID_MARKETING`: Site ID for `myschool-marketing`.
+- `NETLIFY_SITE_ID_DOCS`: Site ID for `myschool-docs`.
+- `NETLIFY_SITE_ID_STATUS`: Site ID for `myschool-status`.
+
+---
+
+## 7. License & Community Guidelines
+
+Distributed under the MIT License. See [LICENSE](LICENSE) for details.
+Please review our [Contributing Guidelines](CONTRIBUTING.md), [Security Policy](SECURITY.md), and [Code of Conduct](CODE_OF_CONDUCT.md).
+

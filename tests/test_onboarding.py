@@ -24,6 +24,8 @@ def drain_outbox(db: Session):
         "src.domain.academics.infrastructure.consumers",
         "src.domain.finance.infrastructure.consumers",
         "src.domain.communication.infrastructure.consumers",
+        "src.domain.students.infrastructure.consumers",
+        "src.domain.hr.infrastructure.consumers",
     ]
     for mod in _consumer_modules:
         try:
@@ -31,7 +33,7 @@ def drain_outbox(db: Session):
         except Exception:
             pass
     
-    messages = db.query(OutboxMessage).filter_by(processed=False).all()
+    messages = db.query(OutboxMessage).execution_options(include_deleted=True).filter_by(processed=False).all()
     for msg in messages:
         # Resolve consumers dynamically from registry
         consumer_classes = get_consumers_for_event(msg.event_type, version="v1")
@@ -54,7 +56,10 @@ def drain_outbox(db: Session):
                 "payload": msg.payload.get("payload") or msg.payload,
                 "headers": {}
             }
-            consumer.process_event(raw_event)
+            try:
+                consumer.process_event(raw_event)
+            except Exception as ex:
+                raise ex
             
         msg.processed = True
         msg.processed_at = datetime.now(UTC).replace(tzinfo=None)
@@ -232,7 +237,9 @@ def test_transactional_provisioning_and_rollback(mock_delete, mock_assign, mock_
     drain_outbox(db_session)
     
     # Verify entities seeded in DB
+    print(f"[DEBUG TEST] Setting tenant context to {tenant_id}")
     TenantContext.set_tenant_id(tenant_id)
+    print(f"[DEBUG TEST] Current TenantContext: {TenantContext.get_tenant_id()}")
     ay = db_session.query(AcademicYearDB).filter_by(tenant_id=tenant_id).first()
     assert ay is not None
     assert ay.name.startswith("Academic Year")

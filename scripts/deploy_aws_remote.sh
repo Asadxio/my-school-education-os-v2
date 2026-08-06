@@ -24,11 +24,17 @@ sudo usermod -aG docker ubuntu || true
 
 echo "=== 5. Cloning Repository ==="
 cd /home/ubuntu
+# GH_PAT must be injected as a secret by the CI/CD pipeline or set before calling this script.
+# Never hardcode tokens in source files.
+if [ -z "${GH_PAT}" ]; then
+    echo "ERROR: GH_PAT environment variable is not set. Aborting." >&2
+    exit 1
+fi
 if [ ! -d "my-school-education-os" ]; then
-    git clone https://Asadxio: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@github.com/Asadxio/my-school-education-os.git
+    git clone "https://${GH_PAT}@github.com/Asadxio/my-school-education-os.git"
 else
     cd my-school-education-os
-    git pull https://Asadxio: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@github.com/Asadxio/my-school-education-os.git main
+    git pull "https://${GH_PAT}@github.com/Asadxio/my-school-education-os.git" main
     cd ..
 fi
 

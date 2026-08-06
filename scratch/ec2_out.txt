@@ -1,0 +1,7 @@
+=== STDOUT ===
+
+=== STDERR ===
+Pseudo-terminal will not be allocated because stdin is not a terminal.
+ubuntu@52.66.214.67: Permission denied (publickey).
+
+EXIT CODE: 255
