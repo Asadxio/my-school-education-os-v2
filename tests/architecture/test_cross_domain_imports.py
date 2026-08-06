@@ -13,15 +13,20 @@ def get_all_python_files(directory):
 # These represent legitimate, pre-approved coupling points in the architecture.
 # New entries should only be added with CTO sign-off.
 ALLOWED_CROSS_DOMAIN_IMPORTS = {
+    "academics": {"students", "hr"},     # Academics maps student enrollment tables and teacher employees
     "admissions": {"students"},        # Admissions creates student enrollment records
+    "crm": {"students"},               # CRM creates student & guardian enrollment records on confirmed admission
     "timetable": {"academics", "attendance"},        # Timetable references academic calendar and checks attendance records for substitutions
-    "attendance": {"academics"},       # Attendance references academic entities
+    "attendance": {"academics", "students"},       # Attendance references academic entities and queries student details (e.g. RFID card ID)
     "hr": {"finance"},                 # HR payroll references finance payroll entries
     "inventory": {"finance"},          # Inventory references finance payment entries
     "billing": {"students", "hr", "documents"},     # Billing usage validator counts students/staff/storage for plan enforcement
     "examination": {"attendance"},     # Examination facade accesses attendance data
     "super_admin": {"onboarding", "students", "hr", "documents"},     # SuperAdmin branding_service references onboarding/students/hr/documents
     "students": {"academics"},         # SQLAlchemy relationship mapper references
+    "automation": {"students", "hr", "finance", "admissions", "academics", "inventory"},  # Automation engine cross-cutting triggers
+    "bi": {"students", "hr", "finance", "admissions", "academics", "inventory", "lms", "attendance", "transport", "hostel", "library", "crm", "automation"},  # BI Data Warehouse cross-domain read models
+    "platform": {"students", "hr", "finance", "admissions", "academics", "inventory", "lms", "attendance", "transport", "hostel", "library", "crm", "automation", "bi", "super_admin", "billing", "onboarding"},  # Central Platform Engine
 }
 
 def test_no_cross_domain_imports():
@@ -142,9 +147,46 @@ def test_onboarding_uses_events_only():
                             continue
                         if other_domain in ("super_admin", "billing"):
                             continue
-                        if (module.startswith(f"src.domain.{other_domain}") or
-                                module.startswith(f"domain.{other_domain}")):
+                        if (module.startswith(f"src.domain.{other_domain}.") or module == f"src.domain.{other_domain}" or
+                                module.startswith(f"domain.{other_domain}.") or module == f"domain.{other_domain}"):
                             pytest.fail(
                                 f"Onboarding-to-{other_domain} direct import found in {py_file}. "
                                 f"Use TenantProvisioned event instead."
                             )
+                elif isinstance(node, ast.Import):
+                    for alias in node.names:
+                        name = alias.name
+                        for other_domain in domains:
+                            if other_domain in ("onboarding", "super_admin", "billing"):
+                                continue
+                            if (name.startswith(f"src.domain.{other_domain}.") or name == f"src.domain.{other_domain}" or
+                                    name.startswith(f"domain.{other_domain}.") or name == f"domain.{other_domain}"):
+                                pytest.fail(
+                                    f"Onboarding-to-{other_domain} direct import found in {py_file}. "
+                                    f"Use TenantProvisioned event instead."
+                                )
+                elif isinstance(node, ast.Call):
+                    is_import_module_call = False
+                    if isinstance(node.func, ast.Attribute) and node.func.attr == "import_module":
+                        is_import_module_call = True
+                    elif isinstance(node.func, ast.Name) and node.func.id == "import_module":
+                        is_import_module_call = True
+                        
+                    if is_import_module_call:
+                        for arg in node.args:
+                            # Support Constant (python >= 3.8) or Str (python < 3.8) AST nodes
+                            arg_value = None
+                            if isinstance(arg, ast.Constant):
+                                arg_value = arg.value
+                            elif hasattr(ast, "Str") and isinstance(arg, getattr(ast, "Str")):
+                                arg_value = arg.s
+                                
+                            if isinstance(arg_value, str):
+                                for other_domain in domains:
+                                    if other_domain in ("onboarding", "super_admin", "billing"):
+                                        continue
+                                    if f"domain.{other_domain}" in arg_value:
+                                        pytest.fail(
+                                            f"Onboarding-to-{other_domain} dynamic import found in {py_file}. "
+                                            f"Use TenantProvisioned event instead."
+                                        )

@@ -8,11 +8,18 @@ from src.domain.academics.application.schemas import (
     CampusCreate, CampusUpdate, CampusResponse,
     AcademicClassCreate, AcademicClassUpdate, AcademicClassResponse,
     AcademicSectionCreate, AcademicSectionUpdate, AcademicSectionResponse,
-    SubjectCreate, SubjectUpdate, SubjectResponse
+    SubjectCreate, SubjectUpdate, SubjectResponse,
+    ClassTeacherAssignmentCreate, ClassTeacherAssignmentRelieve, ClassTeacherAssignmentResponse,
+    SubjectTeacherAssignmentCreate, SubjectTeacherAssignmentRelieve, SubjectTeacherAssignmentResponse,
+    TeacherWorkloadCreate, TeacherWorkloadResponse,
+    TeacherAvailabilityCreate, TeacherAvailabilityResponse
 )
 from src.domain.academics.application.services import (
     AcademicYearService, AcademicSessionService, CampusService,
-    AcademicClassService, AcademicSectionService, SubjectService
+    AcademicClassService, AcademicSectionService, SubjectService,
+    ClassTeacherAssignmentService, SubjectTeacherAssignmentService,
+    TeacherWorkloadService, TeacherTimelineService, TeacherAssignmentSearchService,
+    TeacherAvailabilityService
 )
 
 from src.shared.auth.tenant import TenantContext
@@ -349,3 +356,196 @@ def delete_subject(
     success = service.delete(id)
     if not success:
         raise HTTPException(status_code=404, detail="Not found")
+
+
+# ── Teacher Assignments ──────────────────────────────────────────────────
+
+@router.post("/class-teachers", response_model=ClassTeacherAssignmentResponse, status_code=status.HTTP_201_CREATED)
+def assign_class_teacher(
+    dto: ClassTeacherAssignmentCreate,
+    uow: UnitOfWork = Depends(get_uow),
+    claims: dict = Depends(get_tenant_context)
+):
+    try:
+        return ClassTeacherAssignmentService(uow).assign(dto)
+    except ValueError as e:
+        status_code = 409 if "CONCURRENCY_ERROR" in str(e) else 400
+        detail = "Concurrency conflict: record has been updated" if "CONCURRENCY_ERROR" in str(e) else str(e)
+        raise HTTPException(status_code=status_code, detail=detail)
+
+@router.get("/class-teachers/{id}", response_model=ClassTeacherAssignmentResponse)
+def get_class_teacher(
+    id: str,
+    uow: UnitOfWork = Depends(get_uow),
+    claims: dict = Depends(get_tenant_context)
+):
+    try:
+        res = ClassTeacherAssignmentService(uow).get(id)
+        if not res:
+            raise HTTPException(status_code=404, detail="Not found")
+        return res
+    except ValueError as e:
+        raise HTTPException(status_code=404 if "not found" in str(e).lower() else 400, detail=str(e))
+
+@router.post("/class-teachers/relieve", response_model=ClassTeacherAssignmentResponse)
+def relieve_class_teacher(
+    dto: ClassTeacherAssignmentRelieve,
+    uow: UnitOfWork = Depends(get_uow),
+    claims: dict = Depends(get_tenant_context)
+):
+    try:
+        return ClassTeacherAssignmentService(uow).relieve(dto)
+    except ValueError as e:
+        status_code = 409 if "CONCURRENCY_ERROR" in str(e) else 400
+        detail = "Concurrency conflict: record has been updated" if "CONCURRENCY_ERROR" in str(e) else str(e)
+        raise HTTPException(status_code=status_code, detail=detail)
+
+@router.post("/subject-teachers", response_model=SubjectTeacherAssignmentResponse, status_code=status.HTTP_201_CREATED)
+def assign_subject_teacher(
+    dto: SubjectTeacherAssignmentCreate,
+    uow: UnitOfWork = Depends(get_uow),
+    claims: dict = Depends(get_tenant_context)
+):
+    try:
+        return SubjectTeacherAssignmentService(uow).assign(dto)
+    except ValueError as e:
+        status_code = 409 if "CONCURRENCY_ERROR" in str(e) else 400
+        detail = "Concurrency conflict: record has been updated" if "CONCURRENCY_ERROR" in str(e) else str(e)
+        raise HTTPException(status_code=status_code, detail=detail)
+
+@router.get("/subject-teachers/{id}", response_model=SubjectTeacherAssignmentResponse)
+def get_subject_teacher(
+    id: str,
+    uow: UnitOfWork = Depends(get_uow),
+    claims: dict = Depends(get_tenant_context)
+):
+    try:
+        res = SubjectTeacherAssignmentService(uow).get(id)
+        if not res:
+            raise HTTPException(status_code=404, detail="Not found")
+        return res
+    except ValueError as e:
+        raise HTTPException(status_code=404 if "not found" in str(e).lower() else 400, detail=str(e))
+
+@router.post("/subject-teachers/relieve", response_model=SubjectTeacherAssignmentResponse)
+def relieve_subject_teacher(
+    dto: SubjectTeacherAssignmentRelieve,
+    uow: UnitOfWork = Depends(get_uow),
+    claims: dict = Depends(get_tenant_context)
+):
+    try:
+        return SubjectTeacherAssignmentService(uow).relieve(dto)
+    except ValueError as e:
+        status_code = 409 if "CONCURRENCY_ERROR" in str(e) else 400
+        detail = "Concurrency conflict: record has been updated" if "CONCURRENCY_ERROR" in str(e) else str(e)
+        raise HTTPException(status_code=status_code, detail=detail)
+
+@router.post("/subject-teachers/{id}/restore", response_model=SubjectTeacherAssignmentResponse)
+def restore_substituted_teacher(
+    id: str,
+    version: int = 1,
+    uow: UnitOfWork = Depends(get_uow),
+    claims: dict = Depends(get_tenant_context)
+):
+    try:
+        return SubjectTeacherAssignmentService(uow).restore_substituted_teacher(id, version=version)
+    except ValueError as e:
+        status_code = 409 if "CONCURRENCY_ERROR" in str(e) else 400
+        detail = "Concurrency conflict: record has been updated" if "CONCURRENCY_ERROR" in str(e) else str(e)
+        raise HTTPException(status_code=status_code, detail=detail)
+
+@router.post("/teachers/workload", response_model=TeacherWorkloadResponse, status_code=status.HTTP_201_CREATED)
+def set_teacher_workload(
+    dto: TeacherWorkloadCreate,
+    uow: UnitOfWork = Depends(get_uow),
+    claims: dict = Depends(get_tenant_context)
+):
+    try:
+        return TeacherWorkloadService(uow).initialize(dto)
+    except ValueError as e:
+        status_code = 409 if "CONCURRENCY_ERROR" in str(e) else 400
+        detail = "Concurrency conflict: record has been updated" if "CONCURRENCY_ERROR" in str(e) else str(e)
+        raise HTTPException(status_code=status_code, detail=detail)
+
+@router.put("/teachers/workload/{teacher_id}/{academic_year_id}", response_model=TeacherWorkloadResponse)
+def update_teacher_workload(
+    teacher_id: str,
+    academic_year_id: str,
+    max_weekly_periods: int,
+    version: int = 1,
+    workload_category: str = "TEACHING_PERIODS",
+    uow: UnitOfWork = Depends(get_uow),
+    claims: dict = Depends(get_tenant_context)
+):
+    try:
+        return TeacherWorkloadService(uow).update_workload_cap(
+            teacher_id, academic_year_id, max_weekly_periods, version, workload_category
+        )
+    except ValueError as e:
+        status_code = 409 if "CONCURRENCY_ERROR" in str(e) else 400
+        detail = "Concurrency conflict: record has been updated" if "CONCURRENCY_ERROR" in str(e) else str(e)
+        raise HTTPException(status_code=status_code, detail=detail)
+
+@router.get("/teachers/workload/{teacher_id}", response_model=TeacherWorkloadResponse)
+def get_teacher_workload(
+    teacher_id: str,
+    uow: UnitOfWork = Depends(get_uow),
+    claims: dict = Depends(get_tenant_context)
+):
+    try:
+        res = TeacherWorkloadService(uow).get_by_teacher(teacher_id)
+        if not res:
+            raise HTTPException(status_code=404, detail="Not found")
+        return res
+    except ValueError as e:
+        raise HTTPException(status_code=404 if "not found" in str(e).lower() else 400, detail=str(e))
+
+@router.post("/teachers/availability", response_model=TeacherAvailabilityResponse)
+def set_teacher_availability(
+    dto: TeacherAvailabilityCreate,
+    uow: UnitOfWork = Depends(get_uow),
+    claims: dict = Depends(get_tenant_context)
+):
+    try:
+        return TeacherAvailabilityService(uow).set_availability(dto)
+    except ValueError as e:
+        status_code = 409 if "CONCURRENCY_ERROR" in str(e) else 400
+        detail = "Concurrency conflict: record has been updated" if "CONCURRENCY_ERROR" in str(e) else str(e)
+        raise HTTPException(status_code=status_code, detail=detail)
+
+
+@router.get("/teachers/assignments/search")
+def search_teacher_assignments(
+    teacher_id: Optional[str] = None,
+    section_id: Optional[str] = None,
+    subject_id: Optional[str] = None,
+    academic_year_id: Optional[str] = None,
+    status: Optional[str] = None,
+    uow: UnitOfWork = Depends(get_uow),
+    claims: dict = Depends(get_tenant_context)
+):
+    return TeacherAssignmentSearchService(uow).search_assignments(
+        teacher_id=teacher_id, section_id=section_id, subject_id=subject_id,
+        academic_year_id=academic_year_id, status=status
+    )
+
+@router.get("/teachers/analytics/dashboard")
+def get_teacher_analytics_dashboard(
+    academic_year_id: str,
+    uow: UnitOfWork = Depends(get_uow),
+    claims: dict = Depends(get_tenant_context)
+):
+    return TeacherAssignmentSearchService(uow).get_analytics_dashboard(academic_year_id)
+
+@router.get("/teachers/{teacher_id}/timeline")
+def get_teacher_timeline(
+    teacher_id: str,
+    uow: UnitOfWork = Depends(get_uow),
+    claims: dict = Depends(get_tenant_context)
+):
+    return TeacherTimelineService(uow).get_timeline(teacher_id)
+
+
+
+
+
